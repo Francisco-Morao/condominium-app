@@ -2,7 +2,7 @@
 
 > ⚠️ **Warning.** This application was intentionally built with
 > vulnerabilities, to serve as a ground-truth test target for a static
-> analysis tool (Joern/CodeQL) within the scope of a thesis on RCE/XSS
+> analysis tool within the scope of a thesis on RCE/XSS
 > detection in Electron apps. **Do not install in production, do not expose
 > to untrusted networks, and do not reuse any of these patterns in another
 > project.**
