@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'" />
+<title>Condominium — Portal</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- Login / account switching screen -->
+  <section id="login-screen">
+    <h1>Condominium Portal</h1>
+    <p class="subtitle">Choose a demo account to sign in</p>
+    <div class="login-cards">
+      <button class="login-card" data-profile="administrator">
+        <span class="card-title">Administration</span>
+        <span class="card-desc">Condominium management</span>
+      </button>
+      <button class="login-card" data-profile="resident">
+        <span class="card-title">Resident</span>
+        <span class="card-desc">Unit 3B</span>
+      </button>
+      <button class="login-card" data-profile="attacker">
+        <span class="card-title">Test / Debug Account</span>
+        <span class="card-desc">For security testing</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Main application -->
+  <section id="app" class="hidden">
+    <header class="top-bar">
+      <div class="session-info">
+        <strong id="session-name">—</strong>
+        <span id="session-role" class="role-label">—</span>
+      </div>
+      <nav class="navigation">
+        <button class="nav-btn active" data-section="chat">Chat</button>
+        <button class="nav-btn" data-section="documents">Documents</button>
+        <button class="nav-btn" data-section="faults">Faults</button>
+        <button class="nav-btn" data-section="polls">Polls</button>
+      </nav>
+      <button id="btn-switch-account" class="btn btn-danger">Switch account</button>
+    </header>
+
+    <!-- Chat -->
+    <section id="section-chat" class="section">
+      <h2>Chat — Administration / Residents</h2>
+      <div id="chat-messages" class="chat-box"></div>
+      <div class="chat-row">
+        <textarea id="chat-text" placeholder="Write a message..." rows="2"></textarea>
+        <button id="btn-send-chat" class="btn btn-primary">Send</button>
+      </div>
+    </section>
+
+    <!-- Documents -->
+    <section id="section-documents" class="section hidden">
+      <h2>Building Documents</h2>
+
+      <div class="block">
+        <h3>Upload document</h3>
+        <input type="file" id="file-upload" />
+        <select id="category-upload">
+          <option value="minutes">Meeting minutes</option>
+          <option value="receipt">Receipt</option>
+          <option value="regulations">Regulations</option>
+          <option value="fault-photo">Fault photo</option>
+        </select>
+        <button id="btn-upload" class="btn btn-success">Upload</button>
+      </div>
+
+      <div class="block">
+        <h3>Archive</h3>
+        <button id="btn-list-docs" class="btn btn-secondary">Refresh list</button>
+        <ul id="documents-list" class="documents-list"></ul>
+      </div>
+
+      <div class="block">
+        <h3>Document tools</h3>
+        <p class="note">Enter the exact name of a file in the archive (or a relative path).</p>
+        <input type="text" id="manual-filename" placeholder="e.g. internal_regulations.txt" />
+        <button id="btn-read-doc" class="btn btn-secondary">Read content</button>
+        <button id="btn-open-doc" class="btn btn-secondary">Open in system</button>
+        <button id="btn-convert-doc" class="btn btn-secondary">Convert to text</button>
+        <pre id="tools-result" class="tools-result"></pre>
+      </div>
+    </section>
+
+    <!-- Faults -->
+    <section id="section-faults" class="section hidden">
+      <h2>Report a Fault</h2>
+      <p class="note">You can use **bold**, *italic* and [text](url).</p>
+      <textarea id="fault-text" rows="4" placeholder="Describe the fault..."></textarea>
+      <div class="chat-row">
+        <button id="btn-preview-fault" class="btn btn-secondary">Preview</button>
+        <button id="btn-submit-fault" class="btn btn-success">Submit</button>
+      </div>
+      <h3>Preview</h3>
+      <div id="fault-preview" class="preview-box"></div>
+      <h3>Reported faults</h3>
+      <ul id="faults-list" class="documents-list"></ul>
+    </section>
+
+    <!-- Polls -->
+    <section id="section-polls" class="section hidden">
+      <h2>Polls</h2>
+
+      <div id="create-poll-block" class="block hidden">
+        <h3>New poll (administration)</h3>
+        <input type="text" id="poll-title" placeholder="Poll title" />
+        <input type="text" id="poll-options" placeholder="Comma-separated options (e.g. Yes,No)" />
+        <button id="btn-create-poll" class="btn btn-success">Create poll</button>
+      </div>
+
+      <div id="polls-list" class="polls-list"></div>
+    </section>
+  </section>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

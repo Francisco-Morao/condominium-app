@@ -1,0 +1,23 @@
+{
+  "name": "electron-app",
+  "version": "1.0.0",
+  "description": "test electron apps with vulnerabilities",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Francisco-Morao/electron-app.git"
+  },
+  "author": "Francisco Morão",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "45.2.1"
+  },
+  "bugs": {
+    "url": "https://github.com/Francisco-Morao/electron-app/issues"
+  },
+  "homepage": "https://github.com/Francisco-Morao/electron-app#readme"
+}
