@@ -30,11 +30,10 @@ contextBridge.exposeInMainWorld('condoAPI', {
 
   formatFault: (text) => ipcRenderer.invoke('fault:format', { text }),
 
-  // VULN [Pattern 1 — "Raw API Object", cf. FA/C/M catalog section M and the
-  // Xrce paper, Table 3]: direct and generic exposure of ipcRenderer.invoke,
-  // without restricting channels or arguments. Any script running in the
-  // renderer's main world (including JS injected via one of the chat/fault
-  // XSSes) can invoke ANY main-process channel, including 'auth:login' with
-  // the 'administrator' profile, completely bypassing the UI.
+  showContextMenu: (x, y) => ipcRenderer.invoke('context-menu:show', { x, y }),
+
+  readDroppedFile: (filePath) => ipcRenderer.invoke('docs:readDropped', filePath),
+  searchArchive: (query) => ipcRenderer.invoke('archive:search', { query }),
+
   invoke: (channel, ...args) => ipcRenderer.invoke(channel, ...args)
 });

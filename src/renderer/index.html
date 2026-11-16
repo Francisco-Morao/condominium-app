@@ -69,11 +69,12 @@
         </select>
         <button id="btn-upload" class="btn btn-success">Upload</button>
       </div>
-
+      
       <div class="block">
-        <h3>Archive</h3>
-        <button id="btn-list-docs" class="btn btn-secondary">Refresh list</button>
-        <ul id="documents-list" class="documents-list"></ul>
+        <h3>Or Quick import (drag &amp; drop)</h3>
+        <p class="note">Drag a file here to preview its content instantly.</p>
+        <div id="drop-zone" class="drop-zone">Drop a file here</div>
+        <pre id="drop-result" class="tools-result"></pre>
       </div>
 
       <div class="block">
@@ -85,8 +86,23 @@
         <button id="btn-convert-doc" class="btn btn-secondary">Convert to text</button>
         <pre id="tools-result" class="tools-result"></pre>
       </div>
-    </section>
 
+      <div class="block">
+        <h3>Archive</h3>
+
+        <div class="block-actions-row">
+          <button id="btn-list-docs" class="btn btn-secondary">Refresh list</button>
+          <div class="search-row">
+            <input type="text" id="archive-search-input" placeholder="Search by filename or content...">
+            <button id="btn-archive-search" class="btn btn-primary">Search</button>
+          </div>
+        </div>
+
+        <ul id="documents-list" class="documents-list"></ul>
+
+        <pre id="tools-result" class="tools-result hidden"></pre>
+      </div>
+    </section>
     <!-- Faults -->
     <section id="section-faults" class="section hidden">
       <h2>Report a Fault</h2>

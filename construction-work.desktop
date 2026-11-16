@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Aviso de Obras
+Comment=Clique para ver detalhes
+Exec=gnome-calculator
+Icon=utilities-terminal
+Terminal=false

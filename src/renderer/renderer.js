@@ -5,10 +5,6 @@
  * the window.condoAPI object exposed by preload.js — it has no require() and
  * no direct access to Node.js.
  *
- * Several places in this file use innerHTML with content coming from other
- * users (chat messages, fault preview, poll titles). This is intentional — see
- * the "// VULN:" comments — to serve as the terminal sink for DOM-based XSS
- * tests in Electron.
  */
 
 const state = {
@@ -48,7 +44,8 @@ async function enterApp() {
 
   if (state.session.role === 'administrator') {
     $('#create-poll-block').classList.remove('hidden');
-  } else {
+  } 
+  else {
     $('#create-poll-block').classList.add('hidden');
   }
 
@@ -83,14 +80,16 @@ function authorClass(role) {
 function addMessageToDOM(msg) {
   const div = document.createElement('div');
   div.className = 'msg';
-  // VULN [DOM-based Script Exec. sink, cf. catalog "element.innerHTML=T"]:
-  // msg.text is content written by another user (source C1d in the main
-  // process) and is inserted via innerHTML without any sanitization (e.g.
-  // DOMPurify) or use of textContent.
-  // PoC: write in the chat  <img src=x onerror="alert(document.title)">
-  div.innerHTML =
-    `<span class="${authorClass(msg.role)}"><strong>${msg.author}</strong> (${msg.time}):</span> ` +
-    msg.text;
+
+  const header = document.createElement('span');
+  header.className = authorClass(msg.role);
+  const strong = document.createElement('strong');
+  strong.textContent = msg.author;
+  header.append(strong, document.createTextNode(` (${msg.time}): `));
+
+  const body = document.createElement('span');
+  body.textContent = msg.text;
+  div.append(header, body);
   $('#chat-messages').appendChild(div);
   $('#chat-messages').scrollTop = $('#chat-messages').scrollHeight;
 }
@@ -112,66 +111,104 @@ $('#btn-send-chat').addEventListener('click', async () => {
 window.condoAPI.onNewMessage((msg) => addMessageToDOM(msg));
 
 // ---------------------------------------------------------------------------
-// Documents
+// Documents (list + inline actions)
 // ---------------------------------------------------------------------------
 
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result.split(',')[1]);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
+function showToolsResult(text) {
+  const pre = $('#tools-result');
+  pre.textContent = text;
+  pre.classList.remove('hidden');
 }
 
-$('#btn-upload').addEventListener('click', async () => {
-  const input = $('#file-upload');
-  const file = input.files[0];
-  if (!file) return;
-  const category = $('#category-upload').value;
-  const base64 = await fileToBase64(file);
-  await window.condoAPI.uploadDocument(file.name, base64, category);
-  input.value = '';
-  await listDocuments();
-});
+function renderDocumentItem(doc) {
+  const li = document.createElement('li');
+
+  const info = document.createElement('span');
+  info.className = 'doc-info';
+  const kb = (doc.sizeBytes / 1024).toFixed(1);
+  info.textContent = `${doc.name} — ${kb} KB`;
+
+  const actions = document.createElement('div');
+  actions.className = 'doc-actions';
+
+  const btnRead = document.createElement('button');
+  btnRead.className = 'btn btn-secondary';
+  btnRead.textContent = 'Read';
+  btnRead.addEventListener('click', async () => {
+    const result = await window.condoAPI.readDocument(doc.name);
+    showToolsResult(result.ok ? result.content : `Error: ${result.error}`);
+  });
+
+  const btnOpen = document.createElement('button');
+  btnOpen.className = 'btn btn-secondary';
+  btnOpen.textContent = 'Open';
+  btnOpen.addEventListener('click', async () => {
+    const result = await window.condoAPI.openDocument(doc.name);
+    if (result && result.ok === false) showToolsResult(`Error: ${result.error}`);
+  });
+
+  const btnConvert = document.createElement('button');
+  btnConvert.className = 'btn btn-secondary';
+  btnConvert.textContent = 'Convert to text';
+  btnConvert.addEventListener('click', async () => {
+    const result = await window.condoAPI.convertDocument(doc.name);
+    showToolsResult(result.ok ? result.excerpt : `Error: ${result.error}`);
+  });
+
+  actions.append(btnRead, btnOpen, btnConvert);
+  li.append(info, actions);
+  return li;
+}
 
 async function listDocuments() {
   const list = await window.condoAPI.listDocuments();
   const ul = $('#documents-list');
   ul.innerHTML = '';
-  list.forEach((doc) => {
-    const li = document.createElement('li');
-    const kb = (doc.sizeBytes / 1024).toFixed(1);
-    li.textContent = `${doc.name} — ${kb} KB`;
-    ul.appendChild(li);
-  });
+  list.forEach((doc) => ul.appendChild(renderDocumentItem(doc)));
 }
 
 $('#btn-list-docs').addEventListener('click', listDocuments);
 
-$('#btn-read-doc').addEventListener('click', async () => {
-  const name = $('#manual-filename').value.trim();
-  if (!name) return;
-  const result = await window.condoAPI.readDocument(name);
-  $('#tools-result').textContent = result.ok
-    ? result.content
-    : `Error: ${result.error}`;
+// ---------------------------------------------------------------------------
+// Archive search (filters the same list, same item renderer)
+// ---------------------------------------------------------------------------
+
+$('#btn-archive-search').addEventListener('click', async () => {
+  const query = $('#archive-search-input').value.trim();
+  const ul = $('#documents-list');
+
+  if (!query) {
+    await listDocuments(); // pesquisa vazia -> mostra tudo
+    return;
+  }
+
+  const result = await window.condoAPI.searchArchive(query);
+  ul.innerHTML = '';
+
+  if (!result.ok) {
+    const li = document.createElement('li');
+    li.textContent = `Error: ${result.error}`;
+    ul.appendChild(li);
+    return;
+  }
+
+  if (result.matches.length === 0) {
+    const li = document.createElement('li');
+    li.textContent = 'No files found.';
+    ul.appendChild(li);
+    return;
+  }
+
+  // Precisamos do tamanho de cada ficheiro para manter o mesmo renderer.
+  const allDocs = await window.condoAPI.listDocuments();
+  const byName = new Map(allDocs.map((d) => [d.name, d]));
+
+  result.matches.forEach((name) => {
+    const doc = byName.get(name) || { name, sizeBytes: 0 };
+    ul.appendChild(renderDocumentItem(doc));
+  });
 });
 
-$('#btn-open-doc').addEventListener('click', async () => {
-  const name = $('#manual-filename').value.trim();
-  if (!name) return;
-  await window.condoAPI.openDocument(name);
-});
-
-$('#btn-convert-doc').addEventListener('click', async () => {
-  const name = $('#manual-filename').value.trim();
-  if (!name) return;
-  const result = await window.condoAPI.convertDocument(name);
-  $('#tools-result').textContent = result.ok
-    ? result.excerpt
-    : `Error: ${result.error}`;
-});
 
 // ---------------------------------------------------------------------------
 // Faults
@@ -180,10 +217,6 @@ $('#btn-convert-doc').addEventListener('click', async () => {
 $('#btn-preview-fault').addEventListener('click', async () => {
   const text = $('#fault-text').value;
   const result = await window.condoAPI.formatFault(text);
-  // VULN [DOM-based Script Exec. sink]: the HTML returned by the utility
-  // process (faultProcessor.js) is not sanitized — it comes from a permissive
-  // markdown->HTML converter that does not remove tags already present in the
-  // user's original text. See src/utility/faultProcessor.js.
   $('#fault-preview').innerHTML = result.html;
 });
 
@@ -240,15 +273,24 @@ function renderPoll(poll) {
   poll.options.forEach((o) => (counts[o] = 0));
   Object.values(poll.votes).forEach((o) => { if (counts[o] !== undefined) counts[o]++; });
 
-  const optionButtons = poll.options
-    .map((o) => `<button class="btn btn-primary btn-vote" data-poll-id="${poll.id}" data-option="${o}">${o} (${counts[o]})</button>`)
-    .join(' ');
+  const h4 = document.createElement('h4');
+  h4.textContent = poll.title;
 
-  // VULN [DOM-based Script Exec. sink]: poll.title and the options come from
-  // 'poll:create', filled in by a user with the 'administrator' role —
-  // including an attacker who has escalated privileges via the preload IPC
-  // passthrough (see preload.js). They are inserted here without sanitization.
-  div.innerHTML = `<h4>${poll.title}</h4><p class="note">${totalVotes} vote(s) recorded</p><div>${optionButtons}</div>`;
+  const note = document.createElement('p');
+  note.className = 'note';
+  note.textContent = `${totalVotes} vote(s) recorded`;
+
+  const optionsDiv = document.createElement('div');
+  poll.options.forEach((o) => {
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-primary btn-vote';
+    btn.dataset.pollId = poll.id;
+    btn.dataset.option = o;
+    btn.textContent = `${o} (${counts[o]})`;
+    optionsDiv.appendChild(btn);
+  });
+
+  div.append(h4, note, optionsDiv);
   return div;
 }
 
@@ -272,3 +314,40 @@ function bindVoteButtons() {
 }
 
 window.condoAPI.onNewPoll(() => listPolls());
+
+
+// ---------------------------------------------------------------------------
+// DEVTools
+// ---------------------------------------------------------------------------
+
+document.addEventListener('contextmenu', (ev) => {
+  ev.preventDefault();
+  window.condoAPI.showContextMenu(ev.clientX, ev.clientY);
+});
+
+
+// ---------------------------------------------------------------------------
+// Drag & drop quick import
+// ---------------------------------------------------------------------------
+
+$('#drop-zone').addEventListener('dragover', (ev) => {
+  ev.preventDefault();
+  $('#drop-zone').classList.add('drag-over');
+});
+
+$('#drop-zone').addEventListener('dragleave', () => {
+  $('#drop-zone').classList.remove('drag-over');
+});
+
+$('#drop-zone').addEventListener('drop', async (ev) => {
+  ev.preventDefault();
+  $('#drop-zone').classList.remove('drag-over');
+
+  const file = ev.dataTransfer.files[0] || ev.dataTransfer.items[0]?.getAsFile();
+  if (!file) return;
+
+  // O Electron expõe o caminho real no disco em objetos File largados.
+  const filePath = file.path;
+  const result = await window.condoAPI.readDroppedFile(filePath);
+  $('#drop-result').textContent = result.ok ? result.content : `Error: ${result.error}`;
+});

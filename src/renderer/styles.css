@@ -14,6 +14,7 @@ body {
   background: #ffffff;
   color: var(--text);
   font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  cursor: pointer;
 }
 
 .hidden { display: none !important; }
@@ -121,22 +122,90 @@ textarea { width: 100%; display: block; resize: vertical; }
 .msg .author-attacker { color: var(--red); }
 
 /* --- Documents / lists --- */
-.documents-list { list-style: none; padding: 0; }
+.documents-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
 .documents-list li {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--gray);
-  padding: 6px 0;
+  gap: 12px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #eee;
 }
-.note { font-size: 13px; color: #6b7280; }
+
+.documents-list .doc-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.documents-list .doc-actions {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+}
+
+.documents-list .doc-actions .btn {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
 .tools-result {
-  background: #f9fafb;
-  border: 1px solid var(--gray);
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #f6f8fa;
+  border: 1px solid #e1e4e8;
   border-radius: 6px;
-  padding: 10px;
   white-space: pre-wrap;
-  max-height: 200px;
+  word-break: break-word;
+  max-height: 260px;
   overflow-y: auto;
+}
+
+.tools-result.hidden {
+  display: none;
+}
+
+.drop-zone {
+  border: 2px dashed var(--gray);
+  border-radius: 8px;
+  padding: 20px;
+  text-align: center;
+  color: #6b7280;
+  margin-bottom: 8px;
+}
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+
+.search-row input[type="text"] {
+  flex: 1 1 auto;
+  min-width: 0; /* evita que o input rebente o flex container */
+  padding: 8px 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.search-row input[type="text"]:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+}
+
+.search-row .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 /* --- Polls --- */
