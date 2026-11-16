@@ -209,40 +209,6 @@ $('#btn-archive-search').addEventListener('click', async () => {
   });
 });
 
-
-// ---------------------------------------------------------------------------
-// Faults
-// ---------------------------------------------------------------------------
-
-$('#btn-preview-fault').addEventListener('click', async () => {
-  const text = $('#fault-text').value;
-  const result = await window.condoAPI.formatFault(text);
-  $('#fault-preview').innerHTML = result.html;
-});
-
-$('#btn-submit-fault').addEventListener('click', () => {
-  const text = $('#fault-text').value.trim();
-  if (!text) return;
-  state.reportedFaults.push({
-    text,
-    author: state.session.name,
-    time: new Date().toLocaleString('en-US')
-  });
-  renderFaultsList();
-  $('#fault-text').value = '';
-  $('#fault-preview').innerHTML = '';
-});
-
-function renderFaultsList() {
-  const ul = $('#faults-list');
-  ul.innerHTML = '';
-  state.reportedFaults.forEach((fault) => {
-    const li = document.createElement('li');
-    li.textContent = `${fault.author} — ${fault.time}`;
-    ul.appendChild(li);
-  });
-}
-
 // ---------------------------------------------------------------------------
 // Polls
 // ---------------------------------------------------------------------------

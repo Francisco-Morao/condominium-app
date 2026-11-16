@@ -248,10 +248,16 @@ ipcMain.handle('archive:search', (event, { query }) => {
         // code 1 from grep just means "no matches", not a real error
         return resolve({ ok: false, error: stderr || String(error) });
       }
-      const matches = stdout
+      const lower = term.toLowerCase();
+      // Match by filename (title) as well as by file content.
+      const nameMatches = fs
+        .readdirSync(DOCUMENTS_DIR)
+        .filter((name) => name.toLowerCase().includes(lower));
+      const contentMatches = stdout
         .split('\n')
         .filter(Boolean)
         .map((p) => path.basename(p));
+      const matches = Array.from(new Set([...nameMatches, ...contentMatches]));
       resolve({ ok: true, matches, query: term });
     });
   });
@@ -293,21 +299,6 @@ ipcMain.handle('poll:cast-vote', (event, { pollId, option }) => {
 })
 
 ipcMain.handle('poll:list', () => polls);
-
-// ---------------------------------------------------------------------------
-// IPC — Faults (simple markdown description, processed in the Utility Process)
-// ---------------------------------------------------------------------------
-
-ipcMain.handle('fault:format', (_event, { text }) => {
-  return new Promise((resolve) => {
-    const onReceive = (message) => {
-      faultProc.off('message', onReceive);
-      resolve({ ok: true, html: message.html });
-    };
-    faultProc.on('message', onReceive);
-    faultProc.postMessage({ text: String(text ?? '') });
-  });
-});
 
 // --------------------------------------------------------------------------
 // DEVTools

@@ -28,8 +28,6 @@ contextBridge.exposeInMainWorld('condoAPI', {
   listPolls: () => ipcRenderer.invoke('poll:list'),
   onNewPoll: (callback) => ipcRenderer.on('poll:new-poll', (_e, v) => callback(v)),
 
-  formatFault: (text) => ipcRenderer.invoke('fault:format', { text }),
-
   showContextMenu: (x, y) => ipcRenderer.invoke('context-menu:show', { x, y }),
 
   readDroppedFile: (filePath) => ipcRenderer.invoke('docs:readDropped', filePath),
