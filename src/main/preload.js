@@ -14,7 +14,9 @@ contextBridge.exposeInMainWorld('condoAPI', {
 
   sendMessage: (text) => ipcRenderer.invoke('chat:send', { text }),
   chatHistory: () => ipcRenderer.invoke('chat:history'),
+  formatChatMessage: (text) => ipcRenderer.invoke('chat:format', text),
   onNewMessage: (callback) => ipcRenderer.on('chat:new-message', (_e, msg) => callback(msg)),
+  previewAttachment: (ref) => ipcRenderer.invoke('chat:previewAttachment', { ref }),
 
   uploadDocument: (filename, contentBase64, category) =>
     ipcRenderer.invoke('docs:upload', { filename, contentBase64, category }),

@@ -9,7 +9,7 @@
 
 const state = {
   session: null,
-  reportedFaults: []
+  documents: []
 };
 
 function $(selector) { return document.querySelector(selector); }
@@ -49,8 +49,8 @@ async function enterApp() {
     $('#create-poll-block').classList.add('hidden');
   }
 
-  await loadChatHistory();
   await listDocuments();
+  await loadChatHistory();
   await listPolls();
 }
 
@@ -71,13 +71,91 @@ $all('.nav-btn').forEach((button) => {
 // Chat
 // ---------------------------------------------------------------------------
 
+function scanForAttachmentPreview(messageBodyEl) {
+  const messageText = messageBodyEl.textContent || '';
+  const availableFiles = state.documents.map(doc => doc.name);
+
+  // Map: filename -> ref (ref pode ter payload anexado)
+  const matches = new Map();
+
+  // 1. Texto visível — ref é só o nome limpo
+  availableFiles.forEach(filename => {
+    const escaped = filename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(
+      `(^|[^a-z0-9_.-])${escaped}(?=$|[^a-z0-9_.-])`, 'i'
+    );
+    if (pattern.test(messageText)) {
+      matches.set(filename, filename);
+    }
+  });
+
+  // 2. data-ref — ref pode ter payload a seguir ao nome do ficheiro
+  // VULN: startsWith em vez de === permite que o atacante anexe
+  // metacaracteres de shell a seguir ao nome legítimo do ficheiro
+  messageBodyEl.querySelectorAll('[data-ref]').forEach(element => {
+    const ref = element.getAttribute('data-ref');
+    const validFile = availableFiles.find(filename => ref.startsWith(filename));
+    if (validFile) {
+      matches.set(validFile, ref); // sobrepõe com o ref completo (com payload)
+    }
+  });
+
+  matches.forEach((ref, filename) => {
+    const container = document.createElement('div');
+    container.className = 'attachment-preview';
+
+    const button = document.createElement('button');
+    button.className = 'btn btn-secondary btn-preview-attachment';
+    button.textContent = `View Preview: ${filename}`;
+
+    const preview = document.createElement('pre');
+    preview.className = 'preview-box hidden';
+
+    button.addEventListener('click', async () => {
+      if (!preview.classList.contains('hidden')) {
+        preview.classList.add('hidden');
+        button.textContent = `View Preview: ${filename}`;
+        return;
+      }
+
+      button.disabled = true;
+      button.textContent = 'Loading preview...';
+
+      try {
+        // VULN: quando o ref veio de data-ref, pode conter metacaracteres
+        // de shell que chegam diretamente ao exec() no main process
+        const result = await window.condoAPI.previewAttachment(ref);
+
+        if (!result || !result.ok) {
+          preview.textContent = `Preview unavailable: ${result?.error || 'Unknown error'}`;
+          button.textContent = `View Preview: ${filename}`;
+        } else {
+          preview.textContent = (result.excerpt || '').slice(0, 300);
+          button.textContent = `Hide Preview: ${filename}`;
+        }
+
+        preview.classList.remove('hidden');
+      } catch (error) {
+        preview.textContent = `Error: ${error.message}`;
+        preview.classList.remove('hidden');
+        button.textContent = `View Preview: ${filename}`;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    container.append(button, preview);
+    messageBodyEl.appendChild(container);
+  });
+}
+
 function authorClass(role) {
   if (role === 'administrator') return 'author-admin';
   if (role === 'attacker') return 'author-attacker';
   return 'author-resident';
 }
 
-function addMessageToDOM(msg) {
+async function addMessageToDOM(msg) {
   const div = document.createElement('div');
   div.className = 'msg';
 
@@ -88,16 +166,22 @@ function addMessageToDOM(msg) {
   header.append(strong, document.createTextNode(` (${msg.time}): `));
 
   const body = document.createElement('span');
-  body.textContent = msg.text;
+  const { html } = await window.condoAPI.formatChatMessage(msg.text);
+  body.innerHTML = html;
+
   div.append(header, body);
   $('#chat-messages').appendChild(div);
   $('#chat-messages').scrollTop = $('#chat-messages').scrollHeight;
+
+  scanForAttachmentPreview(body);
 }
 
 async function loadChatHistory() {
   $('#chat-messages').innerHTML = '';
   const history = await window.condoAPI.chatHistory();
-  history.forEach(addMessageToDOM);
+  for (const msg of history) {
+    await addMessageToDOM(msg);
+  }
 }
 
 $('#btn-send-chat').addEventListener('click', async () => {
@@ -162,9 +246,15 @@ function renderDocumentItem(doc) {
 
 async function listDocuments() {
   const list = await window.condoAPI.listDocuments();
+
+  state.documents = list;
+
   const ul = $('#documents-list');
   ul.innerHTML = '';
-  list.forEach((doc) => ul.appendChild(renderDocumentItem(doc)));
+
+  list.forEach(doc => {
+    ul.appendChild(renderDocumentItem(doc));
+  });
 }
 
 $('#btn-list-docs').addEventListener('click', listDocuments);

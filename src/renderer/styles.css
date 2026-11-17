@@ -121,6 +121,47 @@ textarea { width: 100%; display: block; resize: vertical; }
 .msg .author-resident { color: var(--green); }
 .msg .author-attacker { color: var(--red); }
 
+.btn-preview-attachment {
+  margin-left: 8px;
+  font-size: 0.85em;
+}
+
+
+.attachment-preview {
+  margin: 10px 0 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.btn-preview-attachment {
+  margin-left: 0;
+  font-size: 13px;
+  background: #374151;
+  transition: background 0.2s ease;
+}
+
+.btn-preview-attachment:hover {
+  background: #1f2937;
+}
+
+.attachment-preview .preview-box {
+  width: 100%;
+  max-width: 560px;
+  max-height: 220px;
+  overflow-y: auto;
+  background: #f9fafb;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  padding: 12px;
+  font-family: monospace;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+
 /* --- Documents / lists --- */
 .documents-list {
   list-style: none;

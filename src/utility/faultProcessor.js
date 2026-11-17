@@ -9,12 +9,65 @@ const sanitizeHtml = require('sanitize-html');
 function toSafeHtml(rawHtml) {
   return sanitizeHtml(rawHtml, {
     allowedTags: ['b', 'i', 'em', 'strong', 'p', 'br', 'ul', 'ol', 'li', 'code', 'pre'],
-    allowedAttributes: {}, // nenhum atributo permitido => elimina onerror, src, href, etc.
+    allowedAttributes: {},
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Chat "highlight" feature: allows <span style="..."> for urgent messages.
+// The HTML structure is parsed correctly by sanitize-html (battle-tested),
+// but the VALUE of the style attribute is cleaned by our own ad-hoc filter
+// below — same split as Microsoft Teams' real client-side sanitizer
+// (NDSS'23 paper, Sec. III-B1): (1) strip url()/attr(), (2) drop
+// unwhitelisted declarations by naive ';' split, (3) strip CSS comments.
+// Running (3) AFTER (2) is exactly the ordering bug from the paper.
+// ---------------------------------------------------------------------------
+
+const ALLOWED_STYLE_PROPS = ['color', 'font-weight', 'text-decoration', 'background-image'];
+
+function sanitizeStyleValue(raw) {
+  let value = String(raw || '');
+
+  // Step 1: remove url()/attr() function calls.
+  value = value.replace(/url\s*\([^)]*\)/gi, '');
+  value = value.replace(/attr\s*\([^)]*\)/gi, '');
+
+  // Step 2: keep only whitelisted declarations (naive ';' split — does not
+  // understand quoted strings, just like the real bug).
+  value = value
+    .split(';')
+    .map((decl) => decl.trim())
+    .filter((decl) => {
+      const prop = decl.split(':')[0]?.trim().toLowerCase();
+      return ALLOWED_STYLE_PROPS.includes(prop);
+    })
+    .join('; ');
+
+  // Step 3: strip CSS comments (runs last -> reassembles "ur/*x*/l(" into
+  // "url(" after step 1 already let it through unnoticed).
+  value = value.replace(/\/\*[\s\S]*?\*\//g, '');
+
+  return value;
+}
+
+function toSafeChatHtml(rawHtml) {
+  return sanitizeHtml(rawHtml, {
+    allowedTags: ['b', 'i', 'em', 'strong', 'span', 'br'],
+    allowedAttributes: {
+      span: ['style', 'data-ref']  // <-- data-ref permitido, valor nunca validado
+    },
+    transformTags: {
+      span: (tagName, attribs) => {
+        if (attribs.style) attribs.style = sanitizeStyleValue(attribs.style);
+        return { tagName, attribs };
+      },
+    },
   });
 }
 
 process.parentPort.on('message', (e) => {
   const text = (e.data && e.data.text) || '';
+  const kind = (e.data && e.data.kind) || 'fault';
 
   const html = text
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
@@ -22,5 +75,6 @@ process.parentPort.on('message', (e) => {
     .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2">$1</a>')
     .replace(/\n/g, '<br>');
 
-  process.parentPort.postMessage({ html: toSafeHtml(html) });
+  const safe = kind === 'chat' ? toSafeChatHtml(html) : toSafeHtml(html);
+  process.parentPort.postMessage({ html: safe });
 });

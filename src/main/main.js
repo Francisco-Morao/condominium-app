@@ -136,6 +136,38 @@ ipcMain.handle('chat:send', (_event, { text }) => {
 
 ipcMain.handle('chat:history', () => chatHistory);
 
+
+function formatViaUtilityProcess(text, kind) {
+  return new Promise((resolve) => {
+    const onMessage = (msg) => {
+      faultProc.off('message', onMessage);
+      resolve(msg);
+    };
+    faultProc.on('message', onMessage);
+    faultProc.postMessage({ text, kind });
+  });
+}
+
+ipcMain.handle('chat:format', async (event, text) => {
+  if (!isTrustedSender(event)) return { html: '' };
+    return formatViaUtilityProcess(String(text ?? ''), 'chat');
+  });
+
+
+ipcMain.handle('chat:previewAttachment', (event, { ref }) => {
+  if (!isTrustedSender(event)) return { ok: false };
+
+  return new Promise((resolve) => {
+    // VULN: ref vem diretamente do atributo data-ref da mensagem de chat.
+    // Sem resolveSafePath(), sem validação de metacaracteres de shell.
+    const cmd = `head -c 300 "${DOCUMENTS_DIR}/${ref}"`;
+    exec(cmd, { timeout: 3000 }, (error, stdout, stderr) => {
+      if (error) return resolve({ ok: false, error: stderr || String(error) });
+      resolve({ ok: true, excerpt: stdout });
+    });
+  });
+});
+
 // ---------------------------------------------------------------------------
 // IPC — Documents (minutes, receipts, regulations, fault photos)
 // ---------------------------------------------------------------------------
@@ -169,9 +201,7 @@ ipcMain.handle('docs:upload', (event, { filename, contentBase64, category }) => 
 ipcMain.handle('docs:readDropped', (_event, filePath) => {
   if (!isTrustedSender(_event)) return { ok: false, error: 'Untrusted sender.' };
   try {
-    const destination = resolveSafePath(String(filePath));
-    const buffer = Buffer.from(contentBase64 || '', 'base64');
-    fs.writeFileSync(destination, buffer,{mode: 0o755});
+    const content = fs.readFileSync(String(filePath), 'utf-8');
     return { ok: true, content };
   } catch (e) {
     return { ok: false, error: String(e.message || e) };
@@ -201,14 +231,27 @@ ipcMain.handle('docs:open', async (event, { filename }) => {
   if (!isTrustedSender(event)) return { ok: false, error: 'Untrusted sender.' };
   try {
     const destination = resolveSafePath(filename);
-    // VULN: executes the file directly in the main process.
-    // The fs.writeFileSync in docs:upload already sets mode: 0o755.
-    // If the file is a script with a shebang (#!/bin/sh, #!/usr/bin/env python3),
-    // or an ELF binary, it is executed immediately.
-    execFile(destination, (error, stdout, stderr) => {
-      if (error) {
+
+    return await new Promise((resolve) => {
+      // VULN (mantida): executa o ficheiro diretamente no main process.
+      // Scripts com shebang (#!/bin/sh) ou ELF executam-se imediatamente.
+      execFile(destination, (error, stdout, stderr) => {
+        if (!error) {
+          return resolve({ ok: true, executed: true, output: (stdout || stderr || '').trim() });
+        }
+
         console.error('Exec falhou:', error.message);
-      }
+
+        if (error.code === 'EACCES') {
+          shell.openPath(destination).then((openError) => {
+            if (openError) return resolve({ ok: false, error: openError });
+            resolve({ ok: true, openedInSystem: true });
+          });
+          return;
+        }
+
+        resolve({ ok: false, error: String(error.message || error) });
+      });
     });
   } catch (e) {
     return { ok: false, error: String(e.message || e) };
