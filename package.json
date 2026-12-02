@@ -1,19 +1,41 @@
 {
   "name": "condominium-app",
   "version": "0.1.0",
-  "description": "Prototype of a condominium management app (chat, documents, voting) — target for academic research on vulnerability detection in Electron apps. Contains intentional vulnerabilities. DO NOT USE IN PRODUCTION.",
+  "description": "Prototype of a condominium management app (chat, documents, voting) \u2014 target for academic research on vulnerability detection in Electron apps. Contains intentional vulnerabilities. DO NOT USE IN PRODUCTION.",
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "package": "electron-builder"
   },
   "author": "",
   "license": "MIT",
   "devDependencies": {
-    "electron": "^45.2.3"
+    "electron": "^45.2.3",
+    "electron-builder": "^25.1.8"
   },
   "dependencies": {
     "sanitize-html": "^2.18.1",
     "worker-threads": "^1.0.0"
+  },
+  "build": {
+    "appId": "com.thesis.condominium-app",
+    "productName": "CondoApp",
+    "protocols": {
+      "name": "condo-protocol",
+      "schemes": [
+        "condo"
+      ]
+    },
+    "asar": true,
+    "linux": {
+      "target": "AppImage"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dir"
+    }
   }
 }

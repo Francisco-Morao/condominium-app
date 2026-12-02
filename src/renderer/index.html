@@ -12,6 +12,10 @@
   <section id="login-screen">
     <h1>Condominium Portal</h1>
     <p class="subtitle">Choose a demo account to sign in</p>
+    <label class="remember-option">
+      <input type="checkbox" id="remember-me" />
+      Remember me on this device
+    </label>
     <div class="login-cards">
       <button class="login-card" data-profile="administrator">
         <span class="card-title">Administration</span>
@@ -67,13 +71,6 @@
           <option value="fault-photo">Fault photo</option>
         </select>
         <button id="btn-upload" class="btn btn-success">Upload</button>
-      </div>
-
-      <div class="block">
-        <h3>Or Quick import (drag &amp; drop)</h3>
-        <p class="note">Drag a file here to preview its content instantly.</p>
-        <div id="drop-zone" class="drop-zone">Drop a file here</div>
-        <pre id="drop-result" class="tools-result"></pre>
       </div>
 
       <div class="block">

@@ -15,14 +15,33 @@ const state = {
 function $(selector) { return document.querySelector(selector); }
 function $all(selector) { return Array.from(document.querySelectorAll(selector)); }
 
+window.condoAPI.onDeepLinkResult((result) => {
+  const message = result?.output || (result?.ok ? 'Deep link completed.' : 'Deep link failed.');
+  const target = $('#tools-result');
+  if (target) {
+    target.textContent = message;
+    target.classList.remove('hidden');
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Login / account switching
 // ---------------------------------------------------------------------------
 
+// V7: attempt to restore the plaintext remembered session on startup.
+(async () => {
+  const result = await window.condoAPI.tryAutoLogin();
+  if (result?.ok) {
+    state.session = result.session;
+    enterApp();
+  }
+})();
+
 $all('.login-card').forEach((button) => {
   button.addEventListener('click', async () => {
     const profileId = button.dataset.profile;
-    const result = await window.condoAPI.login(profileId);
+    const remember = $('#remember-me').checked;
+    const result = await window.condoAPI.login(profileId, remember);
     if (!result.ok) return;
     state.session = result.session;
     enterApp();
@@ -75,10 +94,10 @@ function scanForAttachmentPreview(messageBodyEl) {
   const messageText = messageBodyEl.textContent || '';
   const availableFiles = state.documents.map(doc => doc.name);
 
-  // Map: filename -> ref (ref pode ter payload anexado)
+  // Map: filename -> ref (ref may have a payload attached)
   const matches = new Map();
 
-  // 1. Texto visível — ref é só o nome limpo
+  // 1. Visible text — ref is just the plain filename
   availableFiles.forEach(filename => {
     const escaped = filename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const pattern = new RegExp(
@@ -89,14 +108,14 @@ function scanForAttachmentPreview(messageBodyEl) {
     }
   });
 
-  // 2. data-ref — ref pode ter payload a seguir ao nome do ficheiro
+  // 2. data-ref — ref may have a payload appended after the filename
   // VULN: startsWith em vez de === permite que o atacante anexe
-  // metacaracteres de shell a seguir ao nome legítimo do ficheiro
+  // shell metacharacters after the legitimate filename
   messageBodyEl.querySelectorAll('[data-ref]').forEach(element => {
     const ref = element.getAttribute('data-ref');
     const validFile = availableFiles.find(filename => ref.startsWith(filename));
     if (validFile) {
-      matches.set(validFile, ref); // sobrepõe com o ref completo (com payload)
+      matches.set(validFile, ref); // overwrite with the full ref (including payload)
     }
   });
 
@@ -149,6 +168,27 @@ function scanForAttachmentPreview(messageBodyEl) {
   });
 }
 
+function scanForLinkPreview(messageBodyEl) {
+  messageBodyEl.querySelectorAll('a[href]').forEach((link) => {
+    if (link.dataset.previewBound) return;
+    link.dataset.previewBound = 'true';
+
+    const button = document.createElement('button');
+    button.className = 'btn btn-secondary btn-link-preview';
+    button.textContent = 'Open in app';
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        const result = await window.condoAPI.openLinkPreview(link.href);
+        if (!result?.ok) alert(result?.error || 'Could not open link preview.');
+      } finally {
+        button.disabled = false;
+      }
+    });
+    link.insertAdjacentElement('afterend', button);
+  });
+}
+
 function authorClass(role) {
   if (role === 'administrator') return 'author-admin';
   if (role === 'attacker') return 'author-attacker';
@@ -174,6 +214,7 @@ async function addMessageToDOM(msg) {
   $('#chat-messages').scrollTop = $('#chat-messages').scrollHeight;
 
   scanForAttachmentPreview(body);
+  scanForLinkPreview(body);
 }
 
 async function loadChatHistory() {
@@ -268,7 +309,7 @@ $('#btn-archive-search').addEventListener('click', async () => {
   const ul = $('#documents-list');
 
   if (!query) {
-    await listDocuments(); // pesquisa vazia -> mostra tudo
+    await listDocuments(); // empty search -> show everything
     return;
   }
 
@@ -289,7 +330,7 @@ $('#btn-archive-search').addEventListener('click', async () => {
     return;
   }
 
-  // Precisamos do tamanho de cada ficheiro para manter o mesmo renderer.
+  // We need each file's size to keep reusing the same item renderer.
   const allDocs = await window.condoAPI.listDocuments();
   const byName = new Map(allDocs.map((d) => [d.name, d]));
 
@@ -379,31 +420,4 @@ window.condoAPI.onNewPoll(() => listPolls());
 document.addEventListener('contextmenu', (ev) => {
   ev.preventDefault();
   window.condoAPI.showContextMenu(ev.clientX, ev.clientY);
-});
-
-
-// ---------------------------------------------------------------------------
-// Drag & drop quick import
-// ---------------------------------------------------------------------------
-
-$('#drop-zone').addEventListener('dragover', (ev) => {
-  ev.preventDefault();
-  $('#drop-zone').classList.add('drag-over');
-});
-
-$('#drop-zone').addEventListener('dragleave', () => {
-  $('#drop-zone').classList.remove('drag-over');
-});
-
-$('#drop-zone').addEventListener('drop', async (ev) => {
-  ev.preventDefault();
-  $('#drop-zone').classList.remove('drag-over');
-
-  const file = ev.dataTransfer.files[0] || ev.dataTransfer.items[0]?.getAsFile();
-  if (!file) return;
-
-  // O Electron expõe o caminho real no disco em objetos File largados.
-  const filePath = file.path;
-  const result = await window.condoAPI.readDroppedFile(filePath);
-  $('#drop-result').textContent = result.ok ? result.content : `Error: ${result.error}`;
 });

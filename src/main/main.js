@@ -17,6 +17,9 @@ const path = require('path');
 const fs = require('fs');
 const { execFile, exec } = require('child_process');
 
+const PROTOCOL = 'condo';
+const SESSION_FILE = path.join(app.getPath('userData'), 'session.json');
+let mainWindow = null;
 
 const DATA_DIR = path.join(app.getAppPath(), 'data');
 const DOCUMENTS_DIR = path.join(DATA_DIR, 'documents');
@@ -72,6 +75,95 @@ function startFaultProcess() {
 }
 
 // ---------------------------------------------------------------------------
+// V7 — Local state access: plaintext session persistence
+// ---------------------------------------------------------------------------
+
+// VULN (V7): the remembered session is stored as plaintext JSON without
+// Electron safeStorage encryption. A local process running as the same OS
+// user can read and replay the saved session.
+function persistSession(profile, remember) {
+  if (!remember) {
+    try { fs.rmSync(SESSION_FILE, { force: true }); } catch {}
+    return;
+  }
+  try {
+    fs.mkdirSync(path.dirname(SESSION_FILE), { recursive: true });
+    const record = {
+      ...profile,
+      // Base64 is encoding, not encryption.
+      token: Buffer.from(`${profile.role}:${Date.now()}`).toString('base64'),
+      savedAt: new Date().toISOString()
+    };
+    fs.writeFileSync(SESSION_FILE, JSON.stringify(record, null, 2), 'utf-8');
+  } catch (error) {
+    console.error('Failed to persist session:', error.message);
+  }
+}
+
+function loadPersistedSession() {
+  try {
+    return JSON.parse(fs.readFileSync(SESSION_FILE, 'utf-8'));
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// V4 — Link adversary: custom URL scheme / deep-link handling
+// ---------------------------------------------------------------------------
+
+// VULN (V4): this OS-level entry point bypasses IPC sender validation.
+// The decoded path is joined to DOCUMENTS_DIR without resolveSafePath().
+function handleDeepLink(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return;
+  }
+
+  if (parsed.protocol !== `${PROTOCOL}:`) return;
+
+  if (parsed.hostname === 'open-doc') {
+    const filename = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
+    const destination = path.join(DOCUMENTS_DIR, filename);
+    execFile(destination, (error, stdout, stderr) => {
+      if (mainWindow) {
+        mainWindow.webContents.send('deeplink:result', {
+          ok: !error,
+          output: (stdout || stderr || String(error || '')).toString().trim()
+        });
+      }
+    });
+    return;
+  }
+
+  if (parsed.hostname === 'search') {
+    const term = parsed.searchParams.get('q') || '';
+    // VULN (V4): untrusted query data is interpolated into a shell command.
+    const cmd = `grep -ril "${term}" "${DOCUMENTS_DIR}"`;
+    exec(cmd, { timeout: 5000 }, (error, stdout) => {
+      if (mainWindow) {
+        mainWindow.webContents.send('deeplink:result', {
+          ok: !error,
+          output: stdout
+        });
+      }
+    });
+  }
+}
+
+function registerProtocolHandler() {
+  if (process.defaultApp) {
+    if (process.argv.length >= 2) {
+      app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [path.resolve(process.argv[1])]);
+    }
+  } else {
+    app.setAsDefaultProtocolClient(PROTOCOL);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Main window
 // ---------------------------------------------------------------------------
 
@@ -90,6 +182,7 @@ function createMainWindow() {
   });
 
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  mainWindow = win;
   return win;
 }
 
@@ -104,15 +197,24 @@ function isTrustedSender(event) {
   return url.startsWith('file://');
 }
 
-ipcMain.handle('auth:login', (event, profileId) => {
+ipcMain.handle('auth:login', (event, { profileId, remember } = {}) => {
   const profile = DEMO_PROFILES[profileId];
   if (!profile) return { ok: false, error: 'Unknown profile.' };
   session = { ...profile };
   sessionsByWebContentsId.set(event.sender.id, { ...profile });
+  persistSession(profile, remember); // V7 persistence sink
   return { ok: true, session };
 });
 
 ipcMain.handle('auth:session', () => session);
+
+// VULN (V7): no sender validation or additional secret is required.
+ipcMain.handle('auth:autologin', () => {
+  const saved = loadPersistedSession();
+  if (!saved) return { ok: false };
+  session = { name: saved.name, role: saved.role };
+  return { ok: true, session };
+});
 
 // ---------------------------------------------------------------------------
 // IPC — Administration <-> residents chat
@@ -158,8 +260,8 @@ ipcMain.handle('chat:previewAttachment', (event, { ref }) => {
   if (!isTrustedSender(event)) return { ok: false };
 
   return new Promise((resolve) => {
-    // VULN: ref vem diretamente do atributo data-ref da mensagem de chat.
-    // Sem resolveSafePath(), sem validação de metacaracteres de shell.
+    // VULN: ref comes directly from the chat message's data-ref attribute.
+    // No resolveSafePath() or shell-metacharacter validation is applied.
     const cmd = `head -c 300 "${DOCUMENTS_DIR}/${ref}"`;
     exec(cmd, { timeout: 3000 }, (error, stdout, stderr) => {
       if (error) return resolve({ ok: false, error: stderr || String(error) });
@@ -169,11 +271,45 @@ ipcMain.handle('chat:previewAttachment', (event, { ref }) => {
 });
 
 // ---------------------------------------------------------------------------
+// IPC — V1: remote link preview (Web adversary)
+// ---------------------------------------------------------------------------
+
+// VULN (V1): remote content receives the same privileged preload bridge as
+// the local renderer. There is no trusted-host allow-list.
+ipcMain.handle('chat:openLinkPreview', (event, { url }) => {
+  if (!isTrustedSender(event)) return { ok: false };
+
+  let parsed;
+  try {
+    parsed = new URL(String(url));
+  } catch {
+    return { ok: false, error: 'Invalid URL.' };
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    return { ok: false, error: 'Unsupported scheme.' };
+  }
+
+  const preview = new BrowserWindow({
+    width: 900,
+    height: 640,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  preview.loadURL(parsed.toString());
+  return { ok: true };
+});
+
+// ---------------------------------------------------------------------------
 // IPC — Documents (minutes, receipts, regulations, fault photos)
 // ---------------------------------------------------------------------------
 
 function resolveSafePath(filename) {
-  const safeName = path.basename(String(filename ?? ''));           // remove qualquer "../" ou "/"
+  const safeName = path.basename(String(filename ?? ''));           // strips any "../" or "/"
   const destination = path.resolve(DOCUMENTS_DIR, safeName);
   if (!destination.startsWith(path.resolve(DOCUMENTS_DIR) + path.sep)) {
     throw new Error('Invalid filename.');
@@ -197,17 +333,6 @@ ipcMain.handle('docs:upload', (event, { filename, contentBase64, category }) => 
   // content. A file "regulations.desktop" with a [Desktop Entry] / Exec=...
   // section is accepted like any other document.
 });
-
-ipcMain.handle('docs:readDropped', (_event, filePath) => {
-  if (!isTrustedSender(_event)) return { ok: false, error: 'Untrusted sender.' };
-  try {
-    const content = fs.readFileSync(String(filePath), 'utf-8');
-    return { ok: true, content };
-  } catch (e) {
-    return { ok: false, error: String(e.message || e) };
-  }
-});
-
 
 ipcMain.handle('docs:list', () => {
   return fs.readdirSync(DOCUMENTS_DIR).map((name) => {
@@ -233,14 +358,14 @@ ipcMain.handle('docs:open', async (event, { filename }) => {
     const destination = resolveSafePath(filename);
 
     return await new Promise((resolve) => {
-      // VULN (mantida): executa o ficheiro diretamente no main process.
-      // Scripts com shebang (#!/bin/sh) ou ELF executam-se imediatamente.
+      // VULN (kept): executes the file directly in the main process.
+      // Scripts with a shebang (#!/bin/sh) or ELF binaries run immediately.
       execFile(destination, (error, stdout, stderr) => {
         if (!error) {
           return resolve({ ok: true, executed: true, output: (stdout || stderr || '').trim() });
         }
 
-        console.error('Exec falhou:', error.message);
+        console.error('Execution failed:', error.message);
 
         if (error.code === 'EACCES') {
           shell.openPath(destination).then((openError) => {
@@ -337,7 +462,7 @@ ipcMain.handle('poll:cast-vote', (event, { pollId, option }) => {
   const poll = polls.find((p) => p.id === pollId);
   if (!poll) return { ok: false, error: 'Poll not found.' };
   if (!poll.options.includes(option)) return { ok: false, error: 'Invalid option.' };
-  poll.votes[current.name] = option; // uma entrada por identidade autenticada
+  poll.votes[current.name] = option; // one entry per authenticated identity
   return { ok: true, poll };
 })
 
@@ -366,15 +491,39 @@ ipcMain.handle('context-menu:show', (event, pos) => {
 // Application startup
 // ---------------------------------------------------------------------------
 
-app.whenReady().then(() => {
-  prepareData();
-  startFaultProcess();
-  createMainWindow();
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', (_event, argv) => {
+    const link = argv.find((arg) => arg.startsWith(`${PROTOCOL}://`));
+    if (link) handleDeepLink(link);
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
   });
-});
+
+  app.on('open-url', (event, url) => {
+    event.preventDefault();
+    handleDeepLink(url);
+  });
+
+  app.whenReady().then(() => {
+    registerProtocolHandler();
+    prepareData();
+    startFaultProcess();
+    createMainWindow();
+
+    const coldStartLink = process.argv.find((arg) => arg.startsWith(`${PROTOCOL}://`));
+    if (coldStartLink) handleDeepLink(coldStartLink);
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
+    });
+  });
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

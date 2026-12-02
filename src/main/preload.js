@@ -9,7 +9,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('condoAPI', {
   // --- "restricted" wrappers (fixed channel, but without validating the argument contents) ---
-  login: (profileId) => ipcRenderer.invoke('auth:login', profileId),
+  login: (profileId, remember) => ipcRenderer.invoke('auth:login', { profileId, remember }),
+  tryAutoLogin: () => ipcRenderer.invoke('auth:autologin'),
   currentSession: () => ipcRenderer.invoke('auth:session'),
 
   sendMessage: (text) => ipcRenderer.invoke('chat:send', { text }),
@@ -17,6 +18,7 @@ contextBridge.exposeInMainWorld('condoAPI', {
   formatChatMessage: (text) => ipcRenderer.invoke('chat:format', text),
   onNewMessage: (callback) => ipcRenderer.on('chat:new-message', (_e, msg) => callback(msg)),
   previewAttachment: (ref) => ipcRenderer.invoke('chat:previewAttachment', { ref }),
+  openLinkPreview: (url) => ipcRenderer.invoke('chat:openLinkPreview', { url }),
 
   uploadDocument: (filename, contentBase64, category) =>
     ipcRenderer.invoke('docs:upload', { filename, contentBase64, category }),
@@ -30,9 +32,10 @@ contextBridge.exposeInMainWorld('condoAPI', {
   listPolls: () => ipcRenderer.invoke('poll:list'),
   onNewPoll: (callback) => ipcRenderer.on('poll:new-poll', (_e, v) => callback(v)),
 
+  onDeepLinkResult: (callback) => ipcRenderer.on('deeplink:result', (_e, result) => callback(result)),
+
   showContextMenu: (x, y) => ipcRenderer.invoke('context-menu:show', { x, y }),
 
-  readDroppedFile: (filePath) => ipcRenderer.invoke('docs:readDropped', filePath),
   searchArchive: (query) => ipcRenderer.invoke('archive:search', { query }),
 
   invoke: (channel, ...args) => ipcRenderer.invoke(channel, ...args)

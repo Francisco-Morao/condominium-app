@@ -262,3 +262,13 @@ textarea { width: 100%; display: block; resize: vertical; }
   padding: 12px;
   min-height: 60px;
 }
+
+/* --- Remember-me option --- */
+.remember-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 20px;
+  color: #374151;
+  font-size: 14px;
+}

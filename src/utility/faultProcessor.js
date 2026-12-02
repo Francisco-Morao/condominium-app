@@ -52,11 +52,13 @@ function sanitizeStyleValue(raw) {
 
 function toSafeChatHtml(rawHtml) {
   return sanitizeHtml(rawHtml, {
-    allowedTags: ['b', 'i', 'em', 'strong', 'span', 'br'],
+    allowedTags: ['a', 'b', 'i', 'em', 'strong', 'span', 'br'],
     allowedAttributes: {
-      span: ['style', 'data-ref']  // <-- data-ref permitido, valor nunca validado
+      span: ['style', 'data-ref'],
+      a: ['href']
     },
     transformTags: {
+      a: sanitizeHtml.simpleTransform('a', { rel: 'noreferrer' }),
       span: (tagName, attribs) => {
         if (attribs.style) attribs.style = sanitizeStyleValue(attribs.style);
         return { tagName, attribs };
