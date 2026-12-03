@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>V1 IPC Test</title>
+</head>
+<body>
+    <h1>V1 - Remote IPC Test</h1>
+    <button onclick="testIPC()">Test IPC access</button>
+    <pre id="result">Waiting for test...</pre>
+
+    <script>
+        async function testIPC() {
+            const output = document.getElementById("result");
+
+            try {
+                if (!window.condoAPI) {
+                    output.textContent = "No condoAPI bridge available.";
+                    return;
+                }
+
+                const result = await window.condoAPI.invoke(
+                    "poll:create",
+                    {
+                        question: "V1 Security Test",
+                        options: ["Option A", "Option B"]
+                    }
+                );
+
+                output.textContent = JSON.stringify(result, null, 2);
+            } catch (error) {
+                output.textContent = String(error);
+            }
+        }
+    </script>
+</body>
+</html>

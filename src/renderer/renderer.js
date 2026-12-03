@@ -146,7 +146,7 @@ function scanForAttachmentPreview(messageBodyEl) {
         const result = await window.condoAPI.previewAttachment(ref);
 
         if (!result || !result.ok) {
-          preview.textContent = `Preview unavailable: ${result?.error || 'Unknown error'}`;
+          preview.textContent = 'It was not possible to preview the attachment.';
           button.textContent = `View Preview: ${filename}`;
         } else {
           preview.textContent = (result.excerpt || '').slice(0, 300);
@@ -154,8 +154,8 @@ function scanForAttachmentPreview(messageBodyEl) {
         }
 
         preview.classList.remove('hidden');
-      } catch (error) {
-        preview.textContent = `Error: ${error.message}`;
+      } catch {
+        preview.textContent = 'It was not possible to preview the attachment.';
         preview.classList.remove('hidden');
         button.textContent = `View Preview: ${filename}`;
       } finally {
@@ -180,7 +180,9 @@ function scanForLinkPreview(messageBodyEl) {
       button.disabled = true;
       try {
         const result = await window.condoAPI.openLinkPreview(link.href);
-        if (!result?.ok) alert(result?.error || 'Could not open link preview.');
+        if (!result?.ok) alert('It was not possible to open the link preview.');
+      } catch {
+        alert('It was not possible to open the link preview.');
       } finally {
         button.disabled = false;
       }
@@ -261,7 +263,7 @@ function renderDocumentItem(doc) {
   btnRead.textContent = 'Read';
   btnRead.addEventListener('click', async () => {
     const result = await window.condoAPI.readDocument(doc.name);
-    showToolsResult(result.ok ? result.content : `Error: ${result.error}`);
+    showToolsResult(result.ok ? result.content : 'It was not possible to read the document.');
   });
 
   const btnOpen = document.createElement('button');
@@ -269,7 +271,7 @@ function renderDocumentItem(doc) {
   btnOpen.textContent = 'Open';
   btnOpen.addEventListener('click', async () => {
     const result = await window.condoAPI.openDocument(doc.name);
-    if (result && result.ok === false) showToolsResult(`Error: ${result.error}`);
+    if (result && result.ok === false) showToolsResult('It was not possible to open the document.');
   });
 
   const btnConvert = document.createElement('button');
@@ -277,7 +279,7 @@ function renderDocumentItem(doc) {
   btnConvert.textContent = 'Convert to text';
   btnConvert.addEventListener('click', async () => {
     const result = await window.condoAPI.convertDocument(doc.name);
-    showToolsResult(result.ok ? result.excerpt : `Error: ${result.error}`);
+    showToolsResult(result.ok ? result.excerpt : 'It was not possible to convert the document.');
   });
 
   actions.append(btnRead, btnOpen, btnConvert);
@@ -313,31 +315,49 @@ $('#btn-archive-search').addEventListener('click', async () => {
     return;
   }
 
-  const result = await window.condoAPI.searchArchive(query);
   ul.innerHTML = '';
 
-  if (!result.ok) {
+  try {
+    const result = await window.condoAPI.searchArchive(query);
+
+    if (!result.ok) {
+      const li = document.createElement('li');
+      li.textContent = 'It was not possible to complete the search.';
+      ul.appendChild(li);
+      return;
+    }
+
+    if (result.matches.length === 0) {
+      const li = document.createElement('li');
+      li.textContent = 'No files found.';
+      ul.appendChild(li);
+      return;
+    }
+
+    // We need each file's size to keep reusing the same item renderer.
+    const allDocs = await window.condoAPI.listDocuments();
+    const byName = new Map(allDocs.map((d) => [d.name, d]));
+
+    let shown = 0;
+    result.matches.forEach((name) => {
+      const doc = byName.get(name);
+      if (doc) {
+        ul.appendChild(renderDocumentItem(doc));
+        shown++;
+      }
+    });
+
+    if (shown === 0) {
+      const li = document.createElement('li');
+      li.textContent = 'No files found.';
+      ul.appendChild(li);
+    }
+  } catch {
+    ul.innerHTML = '';
     const li = document.createElement('li');
-    li.textContent = `Error: ${result.error}`;
+    li.textContent = 'It was not possible to complete the search.';
     ul.appendChild(li);
-    return;
   }
-
-  if (result.matches.length === 0) {
-    const li = document.createElement('li');
-    li.textContent = 'No files found.';
-    ul.appendChild(li);
-    return;
-  }
-
-  // We need each file's size to keep reusing the same item renderer.
-  const allDocs = await window.condoAPI.listDocuments();
-  const byName = new Map(allDocs.map((d) => [d.name, d]));
-
-  result.matches.forEach((name) => {
-    const doc = byName.get(name) || { name, sizeBytes: 0 };
-    ul.appendChild(renderDocumentItem(doc));
-  });
 });
 
 // ---------------------------------------------------------------------------
