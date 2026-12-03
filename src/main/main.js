@@ -12,13 +12,17 @@
  * and the preload, not in the window configuration.
  */
 
-const { app, BrowserWindow, Menu, ipcMain, shell, utilityProcess } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell, utilityProcess, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { execFile, exec } = require('child_process');
+const crypto = require('crypto');
+const { promisify } = require('util');
 
 const PROTOCOL = 'condo';
 const SESSION_FILE = path.join(app.getPath('userData'), 'session.json');
+const scrypt = promisify(crypto.scrypt);
+const REMEMBERED_SESSION_TTL = 30 * 24 * 60 * 60 * 1000;
 let mainWindow = null;
 
 const DATA_DIR = path.join(app.getAppPath(), 'data');
@@ -28,11 +32,22 @@ const DOCUMENTS_DIR = path.join(DATA_DIR, 'documents');
 // In-memory state (single-process prototype, no real database)
 // ---------------------------------------------------------------------------
 
-const DEMO_PROFILES = {
-  administrator: { name: 'Dr. Helena Costa (Administration)', role: 'administrator' },
-  resident: { name: 'João Pereira (Unit 3B)', role: 'resident' },
-  attacker: { name: 'Test / Debug Account', role: 'attacker' }
-};
+const DEMO_USERS = new Map([
+  ['admin', {
+    username: 'admin',
+    name: 'Dr. Helena Costa (Administration)',
+    role: 'administrator',
+    salt: 'ff129138314b2eaf675aec9ce0b2eda0',
+    passwordHash: 'c9a3157e876b29c03cfb2cf59af67ba3d6d97d8a96ee6a05dcfbb60d463608af47261d881aae5cf970459d7551141d0c61ff5cc3b6eb39f5ac9655393c616643'
+  }],
+  ['resident', {
+    username: 'resident',
+    name: 'João Pereira (Unit 3B)',
+    role: 'resident',
+    salt: 'd50361278624138073e85a2bda2aee73',
+    passwordHash: '5e6f22585aed5d341bc1ea8334154b499f70dcab8313c2c21687690727128bec53b9ba19ce211dfd42c2c5e94d29f8ae0e163faf70c006ec118d4f36a79fefde'
+  }]
+]);
 
 let session = { name: null, role: null };
 const chatHistory = [];
@@ -75,37 +90,88 @@ function startFaultProcess() {
 }
 
 // ---------------------------------------------------------------------------
-// V7 — Local state access: plaintext session persistence
-// ---------------------------------------------------------------------------
-
-// VULN (V7): the remembered session is stored as plaintext JSON without
-// Electron safeStorage encryption. A local process running as the same OS
-// user can read and replay the saved session.
-function persistSession(profile, remember) {
-  if (!remember) {
-    try { fs.rmSync(SESSION_FILE, { force: true }); } catch {}
-    return;
+// Remembered sessions use OS-backed encryption; Linux's basic_text backend is
+// intentionally rejected because it does not protect the encryption key.
+function isSecureStorageAvailable() {
+  if (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text') {
+    return false;
   }
+  return safeStorage.isAsyncEncryptionAvailable();
+}
+
+function writeEncryptedSession(encrypted) {
+  fs.mkdirSync(path.dirname(SESSION_FILE), { recursive: true });
+  fs.writeFileSync(
+    SESSION_FILE,
+    JSON.stringify({ version: 2, encrypted: encrypted.toString('base64') }),
+    'utf-8'
+  );
+  fs.chmodSync(SESSION_FILE, 0o600);
+}
+
+async function persistSession(user) {
+  if (!await isSecureStorageAvailable()) {
+    throw new Error('OS secure storage is unavailable. Uncheck “Remember me” and try again.');
+  }
+
+  const encrypted = await safeStorage.encryptStringAsync(JSON.stringify({
+    username: user.username,
+    expiresAt: Date.now() + REMEMBERED_SESSION_TTL
+  }));
+  writeEncryptedSession(encrypted);
+}
+
+function clearPersistedSession() {
+  fs.rmSync(SESSION_FILE, { force: true });
+}
+
+async function loadPersistedSession() {
+  if (!fs.existsSync(SESSION_FILE)) return null;
+
+  let record;
   try {
-    fs.mkdirSync(path.dirname(SESSION_FILE), { recursive: true });
-    const record = {
-      ...profile,
-      // Base64 is encoding, not encryption.
-      token: Buffer.from(`${profile.role}:${Date.now()}`).toString('base64'),
-      savedAt: new Date().toISOString()
-    };
-    fs.writeFileSync(SESSION_FILE, JSON.stringify(record, null, 2), 'utf-8');
+    record = JSON.parse(fs.readFileSync(SESSION_FILE, 'utf-8'));
+    if (record.version !== 2 || typeof record.encrypted !== 'string') {
+      clearPersistedSession();
+      return null;
+    }
   } catch (error) {
-    console.error('Failed to persist session:', error.message);
+    console.error('Could not read remembered session:', error.message);
+    clearPersistedSession();
+    return null;
+  }
+
+  if (!await isSecureStorageAvailable()) {
+    throw new Error('OS secure storage is unavailable; sign in again.');
+  }
+
+  try {
+    const decrypted = await safeStorage.decryptStringAsync(Buffer.from(record.encrypted, 'base64'));
+    const saved = JSON.parse(decrypted.result);
+    const user = DEMO_USERS.get(saved.username);
+    if (!user || !Number.isFinite(saved.expiresAt) || saved.expiresAt <= Date.now()) {
+      clearPersistedSession();
+      return null;
+    }
+    if (decrypted.shouldReEncrypt) {
+      writeEncryptedSession(await safeStorage.encryptStringAsync(decrypted.result));
+    }
+    return user;
+  } catch (error) {
+    console.error('Could not restore remembered session:', error.message);
+    clearPersistedSession();
+    return null;
   }
 }
 
-function loadPersistedSession() {
-  try {
-    return JSON.parse(fs.readFileSync(SESSION_FILE, 'utf-8'));
-  } catch {
-    return null;
-  }
+async function verifyCredentials(username, password) {
+  const user = DEMO_USERS.get(username);
+  const fallback = DEMO_USERS.get('admin');
+  const candidate = user || fallback;
+  const derived = await scrypt(password, Buffer.from(candidate.salt, 'hex'), 64);
+  const expected = Buffer.from(candidate.passwordHash, 'hex');
+  const matches = crypto.timingSafeEqual(derived, expected);
+  return Boolean(user && matches);
 }
 
 // ---------------------------------------------------------------------------
@@ -197,23 +263,63 @@ function isTrustedSender(event) {
   return url.startsWith('file://');
 }
 
-ipcMain.handle('auth:login', (event, { profileId, remember } = {}) => {
-  const profile = DEMO_PROFILES[profileId];
-  if (!profile) return { ok: false, error: 'Unknown profile.' };
-  session = { ...profile };
-  sessionsByWebContentsId.set(event.sender.id, { ...profile });
-  persistSession(profile, remember); // V7 persistence sink
-  return { ok: true, session };
+ipcMain.handle('auth:login', async (event, { username, password, remember } = {}) => {
+  if (!isTrustedSender(event)) return { ok: false, error: 'Untrusted sender.' };
+  if (
+    typeof username !== 'string' || username.trim().length === 0 || username.length > 64 ||
+    typeof password !== 'string' || password.length === 0 || password.length > 256
+  ) {
+    return { ok: false, error: 'Enter a valid username and password.' };
+  }
+
+  try {
+    const normalizedUsername = username.trim().toLowerCase();
+    if (!await verifyCredentials(normalizedUsername, password)) {
+      return { ok: false, error: 'Invalid username or password.' };
+    }
+
+    const user = DEMO_USERS.get(normalizedUsername);
+    if (remember === true) await persistSession(user);
+    else clearPersistedSession();
+
+    session = { name: user.name, role: user.role };
+    sessionsByWebContentsId.set(event.sender.id, { ...session });
+    return { ok: true, session };
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
 });
 
-ipcMain.handle('auth:session', () => session);
+ipcMain.handle('auth:session', (event) => {
+  if (!isTrustedSender(event)) return null;
+  return sessionsByWebContentsId.get(event.sender.id) || null;
+});
 
-// VULN (V7): no sender validation or additional secret is required.
-ipcMain.handle('auth:autologin', () => {
-  const saved = loadPersistedSession();
-  if (!saved) return { ok: false };
-  session = { name: saved.name, role: saved.role };
-  return { ok: true, session };
+ipcMain.handle('auth:autologin', async (event) => {
+  if (!isTrustedSender(event)) return { ok: false, error: 'Untrusted sender.' };
+  try {
+    const user = await loadPersistedSession();
+    if (!user) return { ok: false };
+    session = { name: user.name, role: user.role };
+    sessionsByWebContentsId.set(event.sender.id, { ...session });
+    return { ok: true, session };
+  } catch (error) {
+    console.error('Automatic sign-in failed:', error.message);
+    return { ok: false, error: 'Could not restore the remembered session.' };
+  }
+});
+
+ipcMain.handle('auth:logout', (event) => {
+  if (!isTrustedSender(event)) return { ok: false, error: 'Untrusted sender.' };
+  sessionsByWebContentsId.delete(event.sender.id);
+  session = { name: null, role: null };
+  try {
+    clearPersistedSession();
+    return { ok: true };
+  } catch (error) {
+    console.error('Could not clear remembered session:', error.message);
+    return { ok: false, error: 'Signed out, but the remembered session could not be removed.' };
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -436,9 +542,7 @@ ipcMain.handle('archive:search', (event, { query }) => {
 // ---------------------------------------------------------------------------
 
 ipcMain.handle('poll:create', (_event, { title, options }) => {
-  // The role check exists, but it relies on a session that can be forged via
-  // auth:login (see above) — it is not a real trust boundary, only a UI
-  // restriction.
+  // This prototype's demo roles are not a production authorization system.
   if (session.role !== 'administrator') {
     return { ok: false, error: 'Only the administration can create polls.' };
   }

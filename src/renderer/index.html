@@ -8,28 +8,24 @@
 </head>
 <body>
 
-  <!-- Login / account switching screen -->
+  <!-- Login screen -->
   <section id="login-screen">
     <h1>Condominium Portal</h1>
-    <p class="subtitle">Choose a demo account to sign in</p>
-    <label class="remember-option">
-      <input type="checkbox" id="remember-me" />
-      Remember me on this device
-    </label>
-    <div class="login-cards">
-      <button class="login-card" data-profile="administrator">
-        <span class="card-title">Administration</span>
-        <span class="card-desc">Condominium management</span>
-      </button>
-      <button class="login-card" data-profile="resident">
-        <span class="card-title">Resident</span>
-        <span class="card-desc">Unit 3B</span>
-      </button>
-      <button class="login-card" data-profile="attacker">
-        <span class="card-title">Test / Debug Account</span>
-        <span class="card-desc">For security testing</span>
-      </button>
-    </div>
+    <p class="subtitle">Sign in with your demo account</p>
+    <form id="login-form" class="login-form">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" autocomplete="username" required maxlength="64" />
+
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256" />
+
+      <label class="remember-option">
+        <input type="checkbox" id="remember-me" />
+        Remember me on this device
+      </label>
+      <p id="login-error" class="login-error" role="alert" aria-live="polite"></p>
+      <button id="btn-login" class="btn btn-primary" type="submit" disabled>Sign in</button>
+    </form>
   </section>
 
   <!-- Main application -->

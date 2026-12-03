@@ -9,9 +9,11 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('condoAPI', {
   // --- "restricted" wrappers (fixed channel, but without validating the argument contents) ---
-  login: (profileId, remember) => ipcRenderer.invoke('auth:login', { profileId, remember }),
+  login: (username, password, remember) =>
+    ipcRenderer.invoke('auth:login', { username, password, remember }),
   tryAutoLogin: () => ipcRenderer.invoke('auth:autologin'),
   currentSession: () => ipcRenderer.invoke('auth:session'),
+  logout: () => ipcRenderer.invoke('auth:logout'),
 
   sendMessage: (text) => ipcRenderer.invoke('chat:send', { text }),
   chatHistory: () => ipcRenderer.invoke('chat:history'),

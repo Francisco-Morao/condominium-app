@@ -28,30 +28,72 @@ window.condoAPI.onDeepLinkResult((result) => {
 // Login / account switching
 // ---------------------------------------------------------------------------
 
-// V7: attempt to restore the plaintext remembered session on startup.
+let restoringSession = true;
+
 (async () => {
-  const result = await window.condoAPI.tryAutoLogin();
-  if (result?.ok) {
-    state.session = result.session;
-    enterApp();
+  try {
+    const result = await window.condoAPI.tryAutoLogin();
+    if (result?.ok) {
+      state.session = result.session;
+      enterApp();
+    } else if (result?.error) {
+      showLoginError(result.error);
+    }
+  } catch {
+    showLoginError('Could not check for a remembered session. Please sign in.');
+  } finally {
+    restoringSession = false;
+    $('#btn-login').disabled = false;
   }
 })();
 
-$all('.login-card').forEach((button) => {
-  button.addEventListener('click', async () => {
-    const profileId = button.dataset.profile;
-    const remember = $('#remember-me').checked;
-    const result = await window.condoAPI.login(profileId, remember);
-    if (!result.ok) return;
+function showLoginError(message) {
+  const error = $('#login-error');
+  error.textContent = message;
+  error.classList.toggle('visible', Boolean(message));
+}
+
+$('#login-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (restoringSession) return;
+  const button = $('#btn-login');
+  button.disabled = true;
+  showLoginError('');
+
+  try {
+    const result = await window.condoAPI.login(
+      $('#username').value,
+      $('#password').value,
+      $('#remember-me').checked
+    );
+    if (!result.ok) {
+      showLoginError(result.error || 'Sign-in failed. Please try again.');
+      return;
+    }
     state.session = result.session;
+    $('#password').value = '';
     enterApp();
-  });
+  } catch {
+    showLoginError('Sign-in failed. Please try again.');
+  } finally {
+    button.disabled = false;
+  }
 });
 
-$('#btn-switch-account').addEventListener('click', () => {
+$('#btn-switch-account').addEventListener('click', async () => {
+  let message = '';
+  try {
+    const result = await window.condoAPI.logout();
+    if (!result?.ok) message = result?.error || 'Could not clear the remembered session.';
+  } catch {
+    message = 'Could not complete sign out.';
+  }
   state.session = null;
   $('#app').classList.add('hidden');
   $('#login-screen').classList.remove('hidden');
+  $('#password').value = '';
+  showLoginError(message);
+  $('#username').focus();
 });
 
 async function enterApp() {

@@ -28,7 +28,8 @@ condominium-app/
 ```
 
 - `main.js`: Electron main process, BrowserWindow configuration, IPC handlers,
-  custom `condo://` protocol handling, and remembered-session persistence.
+  custom `condo://` protocol handling, local demo credential checks, and
+  encrypted remembered-session persistence.
 - `preload.js`: exposes `window.condoAPI` through `contextBridge`. It includes
   fixed-channel wrappers and an intentionally broad `invoke()` passthrough.
 - `faultProcessor.js`: utility process that converts basic Markdown-like
@@ -47,8 +48,17 @@ npm install
 npm start
 ```
 
-The login screen provides three demonstration profiles: Administration,
-Resident, and Test / Debug Account. There are no real credentials.
+The login is local-only and intended for demonstration; it is not connected to
+a server and must not protect real data. Demo credentials:
+
+| Username | Password | Role |
+|---|---|---|
+| `admin` | `Admin-demo-2026!` | Administration |
+| `resident` | `Resident-demo-2026!` | Resident |
+
+Passwords are checked in the main process against salted `scrypt` hashes.
+“Remember me” stores an encrypted, 30-day session using Electron `safeStorage`.
+The demo credentials are public and are not suitable for production.
 
 To create a distributable package:
 
@@ -79,7 +89,6 @@ The project contains the following vulnerability test cases:
 | V4 | Custom-protocol / deep-link injection | `main.js` |
 | V5 | Supply-chain compromise | Intentionally omitted |
 | V6 | Missing Electron runtime hardening | `package.json` |
-| V7 | Plaintext remembered session | `main.js`, `index.html` |
 
 ## 2. V1: Remote Content in a Privileged Window
 
@@ -512,92 +521,21 @@ If the packaged application leaves these protections enabled or does not apply t
 
 **Important:** `npm start` is not sufficient evidence for this vulnerability. The assessment must use the packaged application.
 
-## 7. V7: Plaintext Remembered Session
+## 7. Local Demo Login (Not Production Authentication)
 
-### Objective
+The application has no authentication server or user database. It validates
+the public demo accounts listed above in the Electron main process. Passwords
+are stored in the source only as salted `scrypt` hashes, and the renderer never
+receives the hashes.
 
-Demonstrate that the Remember me functionality stores session information in a plaintext JSON file.
+If **Remember me on this device** is selected, the app encrypts the account
+name and session expiry with Electron `safeStorage` and stores that encrypted
+payload in the application's `userData/session.json` file. Sessions expire
+after 30 days. If OS-backed encryption is unavailable, the app asks the user
+to sign in without remembering the session.
 
-The relevant functions are `persistSession()`, `loadPersistedSession()`, and `auth:autologin`.
-
-The checkbox is located in `index.html`.
-
-### Step 1: Start the application
-
-Run:
-
-```bash
-npm start
-```
-
-### Step 2: Enable Remember me
-
-1. Open the login screen.
-2. Select **Remember me on this device**.
-3. Choose one of the demonstration profiles.
-4. Complete the login process.
-
-Do not enter real credentials or personal information.
-
-### Step 3: Close the application
-
-Close the application normally so that the session persistence mechanism can finish writing its data.
-
-### Step 4: Locate the userData directory
-
-Electron stores application-specific data in its `userData` directory.
-
-Typical locations include:
-
-**Linux:**
-
-```text
-~/.config/<ApplicationName>/
-
-cat  ~/.config/condominium-app/session.json
-```
-
-**Windows:**
-
-```text
-%APPDATA%\<ApplicationName>\
-```
-
-**macOS:**
-
-```text
-~/Library/Application Support/<ApplicationName>/
-```
-
-The exact location depends on the Electron application's configured name.
-
-If necessary, inspect the application code for:
-
-```javascript
-app.getPath("userData")
-```
-
-### Step 5: Inspect the persisted session
-
-Find the JSON file written by `persistSession()`.
-
-Inspect whether it contains the profile name, role, and demonstration token.
-
-Check whether the token is stored as plaintext or merely Base64-encoded.
-
-Base64 is an encoding format, not encryption.
-
-### Step 6: Test automatic restoration
-
-1. Reopen the application.
-2. Observe whether the session is restored automatically.
-3. Check whether `auth:autologin` loads the persisted session without requesting credentials.
-
-### Expected result
-
-If the JSON file contains the profile information and token in readable form, and the application restores the session automatically, the test demonstrates the plaintext remembered-session issue.
-
-Do not publish or share the session file, even if it contains only demonstration data.
+Use the listed demo credentials to sign in and test automatic restoration.
+Selecting **Switch account** signs out and removes the remembered session.
 
 ## 8. V5: Intentionally Out of Scope
 
@@ -620,7 +558,7 @@ For each vulnerability, collect evidence that demonstrates the relevant behaviou
 | V4-A | Deep-link URL and canary-file opening result |
 | V4-B | Search URL and process output |
 | V6 | `package.json`, packaging output, and packaged-runtime assessment |
-| V7 | Remember me checkbox, redacted JSON structure, and automatic restoration |
+| Login | Correct and incorrect demo credentials; remembered-session restore and sign-out |
 
 
 **End of demonstration guide.**
