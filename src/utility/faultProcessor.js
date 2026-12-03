@@ -74,7 +74,10 @@ process.parentPort.on('message', (e) => {
   const html = text
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/\*(.+?)\*/g, '<i>$1</i>')
-    .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2">$1</a>')
+    .replace(/\[(.+?)\]\((.+?)\)|(https?:\/\/[^\s<>"']+)/g, (match, label, target, plainUrl) => {
+      const href = target || plainUrl;
+      return `<a href="${href}">${label || plainUrl}</a>`;
+    })
     .replace(/\n/g, '<br>');
 
   const safe = kind === 'chat' ? toSafeChatHtml(html) : toSafeHtml(html);

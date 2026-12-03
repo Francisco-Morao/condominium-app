@@ -32,5 +32,15 @@
             }
         }
     </script>
+    <button onclick="leak()">Leak chat history and docs</button>
+        <pre id="result">Waiting for leak...</pre>
+    <script>
+        async function leak() {
+        const history = await window.condoAPI.invoke("chat:history");
+        const docs = await window.condoAPI.invoke("docs:list");
+        document.getElementById("result").textContent =
+            JSON.stringify({ history, docs }, null, 2);
+        }
+    </script>
 </body>
 </html>
