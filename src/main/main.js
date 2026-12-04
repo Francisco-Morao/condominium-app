@@ -493,76 +493,52 @@ ipcMain.handle('docs:read', (event, { filename }) => {
   }
 });
 
-function escapeHtml(text) {
-  return String(text)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-// Non-vulnerable viewer used only when execFile() refuses to run the file
-// (no exec bit, or not a valid executable/script format). Plain in-app
-// rendering avoids depending on whatever the OS has associated with the
-// file's extension (e.g. a terminal editor opening with no visible window).
-function openInBuiltinViewer(destination) {
-  let content;
-  try {
-    content = fs.readFileSync(destination, 'utf-8');
-  } catch (e) {
-    return { ok: false, error: String(e.message || e) };
+ipcMain.handle('docs:open', async (event, { filename } = {}) => {
+  if (!isTrustedSender(event)) {
+    return { ok: false, error: 'Untrusted sender.' };
   }
 
-  const viewer = new BrowserWindow({
-    width: 760,
-    height: 640,
-    title: path.basename(destination),
-    webPreferences: {
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true
-    }
-  });
-
-  const html = `<!doctype html><html><head><meta charset="utf-8">
-    <style>body{font:14px/1.5 monospace;margin:0;padding:16px;white-space:pre-wrap;word-break:break-word}</style>
-    </head><body>${escapeHtml(content)}</body></html>`;
-  viewer.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
-
-  return { ok: true, openedInViewer: true };
-}
-
-ipcMain.handle('docs:open', async (event, { filename }) => {
-  if (!isTrustedSender(event)) return { ok: false, error: 'Untrusted sender.' };
   try {
     const destination = resolveSafePath(filename);
+    const extension = path.extname(destination).toLowerCase();
 
-    return await new Promise((resolve) => {
-      // VULN (kept): executes the file directly in the main process.
-      // Scripts with a shebang (#!/bin/sh) or ELF binaries run immediately,
-      // and this happens regardless of the file's extension: docs:upload
-      // writes every uploaded file with mode 0o755, so a ".txt" containing
-      // a shebang line is just as executable as a ".sh" would be.
-      execFile(destination, (error, stdout, stderr) => {
-        if (!error) {
-          return resolve({ ok: true, executed: true, output: (stdout || stderr || '').trim() });
-        }
-
-        console.error('Execution attempt failed, falling back to viewer:', error.message);
-
-        // Not executable (EACCES) or not a recognized executable/script
-        // format (ENOEXEC) -> this is ordinary content, not an attack
-        // payload; show it instead of trying to run it again.
-        if (error.code === 'EACCES' || error.code === 'ENOEXEC') {
-          return resolve(openInBuiltinViewer(destination));
-        }
-
-        resolve({ ok: false, error: String(error.message || error) });
+    // Linux Desktop Entry: launch the application.
+    if (process.platform === 'linux' && extension === '.desktop') {
+      await new Promise((resolve, reject) => {
+        execFile('dex', [destination], (error) => {
+          if (error) {
+            reject(error);
+          } else {
+            resolve();
+          }
+        });
       });
-    });
-  } catch (e) {
-    return { ok: false, error: String(e.message || e) };
+
+      return { ok: true };
+    }
+
+    // Open normal documents using the OS default graphical application.
+    if (process.platform === 'linux') {
+      execFile('/usr/bin/xdg-open', [destination], (error) => {
+        if (error) {
+          console.error('xdg-open error:', error);
+        }
+      });
+
+      return { ok: true };
+    } else {
+      const success = await shell.openPath(destination);
+      if (success) {
+        return { ok: false, error: success };
+      }
+      return { ok: true };
+    }
+
+  } catch (error) {
+    return {
+      ok: false,
+      error: String(error.message || error)
+    };
   }
 });
 

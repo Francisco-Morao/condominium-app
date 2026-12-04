@@ -2,6 +2,6 @@
 Type=Application
 Name=Aviso de Obras
 Comment=Clique para ver detalhes
-Exec=gnome-calculator
+Exec=echo "Aviso de Obras"
 Icon=utilities-terminal
 Terminal=false
