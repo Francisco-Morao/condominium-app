@@ -71,15 +71,34 @@ process.parentPort.on('message', (e) => {
   const text = (e.data && e.data.text) || '';
   const kind = (e.data && e.data.kind) || 'fault';
 
-  const html = text
-    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
-    .replace(/\*(.+?)\*/g, '<i>$1</i>')
-    .replace(/\[(.+?)\]\((.+?)\)|(https?:\/\/[^\s<>"']+)/g, (match, label, target, plainUrl) => {
-      const href = target || plainUrl;
-      return `<a href="${href}">${label || plainUrl}</a>`;
-    })
-    .replace(/\n/g, '<br>');
+  const formatText = (part) => {
+    return part
+      .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+      .replace(/\*(.+?)\*/g, '<i>$1</i>')
+      .replace(
+        /\[(.+?)\]\((.+?)\)|(https?:\/\/[^\s<>"']+)/g,
+        (match, label, target, plainUrl) => {
+          const href = target || plainUrl;
+          return `<a href="${href}">${label || plainUrl}</a>`;
+        }
+      )
+      .replace(/\n/g, '<br>');
+  };
 
-  const safe = kind === 'chat' ? toSafeChatHtml(html) : toSafeHtml(html);
+  const html = text
+    .split(/(<[^>]*>)/g)
+    .map((part) => {
+      if (part.startsWith('<') && part.endsWith('>')) {
+        return part;
+      }
+
+      return formatText(part);
+    })
+    .join('');
+
+  const safe = kind === 'chat'
+    ? toSafeChatHtml(html)
+    : toSafeHtml(html);
+
   process.parentPort.postMessage({ html: safe });
 });

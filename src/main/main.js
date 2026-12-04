@@ -21,6 +21,20 @@ const { promisify } = require('util');
 
 const PROTOCOL = 'condo';
 const SESSION_FILE = path.join(app.getPath('userData'), 'session.json');
+// VULN (V7): diagnostic log kept for "support purposes", written in plain
+// text with the platform's default file permissions (no fs.chmodSync, unlike
+// SESSION_FILE below). Any local process/user able to read userData can
+// recover every username and password typed into the login form, including
+// failed attempts. This is the exact mismatch the thesis flags: the
+// developer hardened the remembered session (safeStorage + chmod 0600) but
+// left this companion log unprotected.
+const AUTH_LOG_FILE = path.join(app.getPath('userData'), 'auth-debug.log');
+// VULN (V7-B): the poll feature is presented as a vote, which implies
+// secrecy, but votes are persisted mapped to the voter's real name, in plain
+// text, with default permissions. A local adversary who can read userData
+// learns exactly who voted for what, even though nothing in the IPC surface
+// or UI was bypassed to get it.
+const POLLS_FILE = path.join(app.getPath('userData'), 'polls.json');
 const scrypt = promisify(crypto.scrypt);
 const REMEMBERED_SESSION_TTL = 30 * 24 * 60 * 60 * 1000;
 let mainWindow = null;
@@ -164,6 +178,25 @@ async function loadPersistedSession() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// V7 — Local adversary: unprotected local state (plaintext credential log)
+// ---------------------------------------------------------------------------
+
+function logAuthAttempt(username, password, success) {
+  try {
+    fs.mkdirSync(path.dirname(AUTH_LOG_FILE), { recursive: true });
+    const line = `${new Date().toISOString()} user=${JSON.stringify(username)} ` +
+      `password=${JSON.stringify(password)} success=${success}\n`;
+    // VULN (V7): appendFileSync uses the OS default mode (no chmod), so the
+    // file is world-readable on most default single-user Linux/Windows
+    // setups. Compare with writeEncryptedSession(), which explicitly sets
+    // 0o600 for the (correctly) encrypted session file.
+    fs.appendFileSync(AUTH_LOG_FILE, line, 'utf-8');
+  } catch (error) {
+    console.error('Could not write auth debug log:', error.message);
+  }
+}
+
 async function verifyCredentials(username, password) {
   const user = DEMO_USERS.get(username);
   const fallback = DEMO_USERS.get('admin');
@@ -274,7 +307,9 @@ ipcMain.handle('auth:login', async (event, { username, password, remember } = {}
 
   try {
     const normalizedUsername = username.trim().toLowerCase();
-    if (!await verifyCredentials(normalizedUsername, password)) {
+    const valid = await verifyCredentials(normalizedUsername, password);
+    logAuthAttempt(normalizedUsername, password, valid);
+    if (!valid) {
       return { ok: false, error: 'Invalid username or password.' };
     }
 
@@ -541,6 +576,17 @@ ipcMain.handle('archive:search', (event, { query }) => {
 // IPC — Polls
 // ---------------------------------------------------------------------------
 
+function persistPolls() {
+  try {
+    fs.mkdirSync(path.dirname(POLLS_FILE), { recursive: true });
+    // VULN (V7-B): plain JSON, no encryption, default file mode — contrast
+    // with writeEncryptedSession() which uses safeStorage + chmod 0600.
+    fs.writeFileSync(POLLS_FILE, JSON.stringify(polls, null, 2), 'utf-8');
+  } catch (error) {
+    console.error('Could not persist polls:', error.message);
+  }
+}
+
 ipcMain.handle('poll:create', (_event, { title, options }) => {
   // This prototype's demo roles are not a production authorization system.
   if (session.role !== 'administrator') {
@@ -553,6 +599,7 @@ ipcMain.handle('poll:create', (_event, { title, options }) => {
     votes: {}
   };
   polls.push(poll);
+  persistPolls();
   for (const w of BrowserWindow.getAllWindows()) {
     w.webContents.send('poll:new-poll', poll);
   }
@@ -566,7 +613,8 @@ ipcMain.handle('poll:cast-vote', (event, { pollId, option }) => {
   const poll = polls.find((p) => p.id === pollId);
   if (!poll) return { ok: false, error: 'Poll not found.' };
   if (!poll.options.includes(option)) return { ok: false, error: 'Invalid option.' };
-  poll.votes[current.name] = option; // one entry per authenticated identity
+  poll.votes[current.name] = option; // one entry per authenticated identity, kept in plain text (see persistPolls)
+  persistPolls();
   return { ok: true, poll };
 })
 

