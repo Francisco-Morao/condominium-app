@@ -493,6 +493,46 @@ ipcMain.handle('docs:read', (event, { filename }) => {
   }
 });
 
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Non-vulnerable viewer used only when execFile() refuses to run the file
+// (no exec bit, or not a valid executable/script format). Plain in-app
+// rendering avoids depending on whatever the OS has associated with the
+// file's extension (e.g. a terminal editor opening with no visible window).
+function openInBuiltinViewer(destination) {
+  let content;
+  try {
+    content = fs.readFileSync(destination, 'utf-8');
+  } catch (e) {
+    return { ok: false, error: String(e.message || e) };
+  }
+
+  const viewer = new BrowserWindow({
+    width: 760,
+    height: 640,
+    title: path.basename(destination),
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  const html = `<!doctype html><html><head><meta charset="utf-8">
+    <style>body{font:14px/1.5 monospace;margin:0;padding:16px;white-space:pre-wrap;word-break:break-word}</style>
+    </head><body>${escapeHtml(content)}</body></html>`;
+  viewer.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+
+  return { ok: true, openedInViewer: true };
+}
+
 ipcMain.handle('docs:open', async (event, { filename }) => {
   if (!isTrustedSender(event)) return { ok: false, error: 'Untrusted sender.' };
   try {
@@ -500,20 +540,22 @@ ipcMain.handle('docs:open', async (event, { filename }) => {
 
     return await new Promise((resolve) => {
       // VULN (kept): executes the file directly in the main process.
-      // Scripts with a shebang (#!/bin/sh) or ELF binaries run immediately.
+      // Scripts with a shebang (#!/bin/sh) or ELF binaries run immediately,
+      // and this happens regardless of the file's extension: docs:upload
+      // writes every uploaded file with mode 0o755, so a ".txt" containing
+      // a shebang line is just as executable as a ".sh" would be.
       execFile(destination, (error, stdout, stderr) => {
         if (!error) {
           return resolve({ ok: true, executed: true, output: (stdout || stderr || '').trim() });
         }
 
-        console.error('Execution failed:', error.message);
+        console.error('Execution attempt failed, falling back to viewer:', error.message);
 
-        if (error.code === 'EACCES') {
-          shell.openPath(destination).then((openError) => {
-            if (openError) return resolve({ ok: false, error: openError });
-            resolve({ ok: true, openedInSystem: true });
-          });
-          return;
+        // Not executable (EACCES) or not a recognized executable/script
+        // format (ENOEXEC) -> this is ordinary content, not an attack
+        // payload; show it instead of trying to run it again.
+        if (error.code === 'EACCES' || error.code === 'ENOEXEC') {
+          return resolve(openInBuiltinViewer(destination));
         }
 
         resolve({ ok: false, error: String(error.message || error) });
@@ -684,4 +726,3 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
   if (faultProc) faultProc.kill();
 });
-
