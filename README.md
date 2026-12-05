@@ -68,3 +68,10 @@ npm run package
 
 The configured targets are AppImage (Linux), NSIS (Windows), and a directory
 build (macOS).
+
+## Vulnerability test cases
+
+See [`VULNERABILITIES.md`](./VULNERABILITIES.md) for the full list of
+intentional vulnerability test cases (V1–V7), with step-by-step reproduction
+instructions, the payload for each, and a short explanation of the root
+cause behind each one.

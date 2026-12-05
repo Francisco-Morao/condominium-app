@@ -377,8 +377,10 @@ ipcMain.handle('chat:send', (_event, { text }) => {
   return { ok: true };
 });
 
+// VULN (V1): unlike every other handler in this file, this one does not call
+// isTrustedSender(). Reachable from the untrusted V1 preview window via
+// preload.js's generic invoke() passthrough.
 ipcMain.handle('chat:history', () => chatHistory);
-
 
 function formatViaUtilityProcess(text, kind) {
   return new Promise((resolve) => {
@@ -403,7 +405,12 @@ ipcMain.handle('chat:previewAttachment', (event, { ref }) => {
   return new Promise((resolve) => {
     // VULN: ref comes directly from the chat message's data-ref attribute.
     // No resolveSafePath() or shell-metacharacter validation is applied.
-    const cmd = `head -c 300 "${DOCUMENTS_DIR}/${ref}"`;
+    if (process.platform === 'linux') {
+      cmd = `head -c 300 "${DOCUMENTS_DIR}/${ref}"`;
+    } else if (process.platform === 'win32') {
+      cmd = `more "${DOCUMENTS_DIR}\\${ref}"`;
+    }
+
     exec(cmd, { timeout: 3000 }, (error, stdout, stderr) => {
       if (error) return resolve({ ok: false, error: stderr || String(error) });
       resolve({ ok: true, excerpt: stdout });
@@ -475,6 +482,9 @@ ipcMain.handle('docs:upload', (event, { filename, contentBase64, category }) => 
   // section is accepted like any other document.
 });
 
+// VULN (V1): unlike every other handler in this file, this one does not call
+// isTrustedSender(). Reachable from the untrusted V1 preview window via
+// preload.js's generic invoke() passthrough.
 ipcMain.handle('docs:list', () => {
   return fs.readdirSync(DOCUMENTS_DIR).map((name) => {
     const stats = fs.statSync(path.join(DOCUMENTS_DIR, name));
