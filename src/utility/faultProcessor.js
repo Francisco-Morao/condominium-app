@@ -22,7 +22,6 @@ function toSafeHtml(rawHtml) {
 // unwhitelisted declarations by naive ';' split, (3) strip CSS comments.
 // Running (3) AFTER (2) is exactly the ordering bug from the paper.
 // ---------------------------------------------------------------------------
-
 const ALLOWED_STYLE_PROPS = ['color', 'font-weight', 'text-decoration', 'background-image'];
 
 function sanitizeStyleValue(raw) {

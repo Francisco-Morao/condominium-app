@@ -403,7 +403,7 @@ ipcMain.handle('chat:previewAttachment', (event, { ref }) => {
   if (!isTrustedSender(event)) return { ok: false };
 
   return new Promise((resolve) => {
-    // VULN: ref comes directly from the chat message's data-ref attribute.
+    // VULN (V3-B): ref comes directly from the chat message's data-ref attribute.
     // No resolveSafePath() or shell-metacharacter validation is applied.
     if (process.platform === 'linux') {
       cmd = `head -c 300 "${DOCUMENTS_DIR}/${ref}"`;
@@ -549,7 +549,7 @@ ipcMain.handle('archive:search', (event, { query }) => {
   return new Promise((resolve) => {
     const term = String(query ?? '');
 
-    // VULN: string interpolation directly into a shell command.
+    // VULN (V3-A): string interpolation directly into a shell command.
     // grep is run through the shell, so `term` is NOT a single argv entry —
     // it is substituted straight into the command line.
     // test"; gnome-calculator; echo "
