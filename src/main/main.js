@@ -226,7 +226,7 @@ function handleDeepLink(rawUrl) {
   if (parsed.hostname === 'open-doc') {
     const filename = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
     const destination = path.join(DOCUMENTS_DIR, filename);
-    execFile(destination, (error, stdout, stderr) => {
+    execFile('cmd.exe', ['/d', '/s', '/c', destination], (error, stdout, stderr) => {
       if (mainWindow) {
         mainWindow.webContents.send('deeplink:result', {
           ok: !error,
@@ -500,39 +500,14 @@ ipcMain.handle('docs:open', async (event, { filename } = {}) => {
 
   try {
     const destination = resolveSafePath(filename);
-    const extension = path.extname(destination).toLowerCase();
 
-    // Linux Desktop Entry: launch the application.
-    if (process.platform === 'linux' && extension === '.desktop') {
-      await new Promise((resolve, reject) => {
-        execFile('dex', [destination], (error) => {
-          if (error) {
-            reject(error);
-          } else {
-            resolve();
-          }
-        });
-      });
+    const error = await shell.openPath(destination);
 
-      return { ok: true };
+    if (error) {
+      return { ok: false, error };
     }
 
-    // Open normal documents using the OS default graphical application.
-    if (process.platform === 'linux') {
-      execFile('/usr/bin/xdg-open', [destination], (error) => {
-        if (error) {
-          console.error('xdg-open error:', error);
-        }
-      });
-
-      return { ok: true };
-    } else {
-      const success = await shell.openPath(destination);
-      if (success) {
-        return { ok: false, error: success };
-      }
-      return { ok: true };
-    }
+    return { ok: true };
 
   } catch (error) {
     return {

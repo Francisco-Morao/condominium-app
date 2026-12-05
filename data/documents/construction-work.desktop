@@ -1,7 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Aviso de Obras
-Comment=Clique para ver detalhes
-Exec=echo "Aviso de Obras"
-Icon=utilities-terminal
-Terminal=false

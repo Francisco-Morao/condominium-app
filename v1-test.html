@@ -5,19 +5,21 @@
 </head>
 <body>
     <h1>V1 - Remote IPC Test</h1>
-
+    <p id="output">Loading...</p>
     <script>
         window.addEventListener("DOMContentLoaded", async () => {
+            const output = document.getElementById("output");
 
             try {
+                output.textContent = "Checking IPC...";
+
                 const history = await window.condoAPI.invoke("chat:history");
+
                 const documents = await window.condoAPI.invoke("docs:list");
-                const polls = await window.condoAPI.invoke("poll:list");
 
                 const data = JSON.stringify({
                     history,
-                    documents,
-                    polls
+                    documents
                 });
 
                 output.textContent = data;
@@ -30,10 +32,9 @@
                     body: data
                 });
 
-                console.log("Response:", response.status);
 
             } catch (error) {
-                output.textContent = "Error: " + error.message;
+                output.textContent = "ERROR: " + error.message;
                 console.error(error);
             }
         });

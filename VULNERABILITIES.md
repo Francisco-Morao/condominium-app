@@ -24,11 +24,7 @@ The project contains the following vulnerability test cases:
 
 ### Objective
 
-Demonstrate that a remote webpage opened through the application's link-preview functionality may inherit the application's privileged preload script.
-
-The relevant components are `chat:openLinkPreview` in `main.js`, the link-preview functionality in `renderer.js`, and the generic `invoke()` method exposed by `preload.js`.
-
-The security concern is that remote content may obtain access to IPC functionality through `window.condoAPI`.
+TODO NEEDS TEXT
 
 ### Step 1: Check the test webpage
 
@@ -36,35 +32,32 @@ Check the file named `v1-test.html`:
 
 **Important:** The `poll:create` arguments are illustrative. Check the actual IPC handler in `main.js` and adapt the object to its expected argument format.
 
-### Step 2: Start a local HTTP server
+### Step 2: Start the local HTTP servers
 
 Open a terminal in the directory containing `v1-test.html`:
 
 ```bash
-python3 -m http.server 8000 --bind 127.0.0.1
-```
-
-The webpage should be available at:
-
-```text
-http://127.0.0.1:8000/v1-test.html
+python -m http.server 8000 --bind 127.0.0.1
 ```
 
 Open a second terminal and run:
+
+On Linux:
 ``` bash
 nc -lvnp 9000
+```
+
+Or in Windows PowerShell:
+
+```powershell
+ncat -lvp 9000
 ```
 
 ### Step 3: Open the application
 
 1. Start the application using `npm start`.
 2. Log in using one of the demonstration profiles.
-3. **Log in as the administrator account** (`admin` / `Admin-demo-2026!`), not
-   as `resident`. `poll:create` is the only unauthenticated-origin IPC channel
-   left reachable from a remote frame (see note below), and it still checks
-   `session.role === 'administrator'`. Since `session` is a single
-   process-wide variable, logging in as admin in the main window is enough —
-   the remote preview window inherits that global role check.
+3. **Log in as the administrator account** (`admin` / `Admin-demo-2026!`)
 4. Send the URL below in a chat message:
 
 ```text
@@ -72,38 +65,10 @@ http://127.0.0.1:8000/v1-test.html
 ```
 
 5. Use the application's **Open in app** button.
-5. The webpage should open in a separate Electron window.
+6. The webpage should open in a separate Electron window.
 
-### Step 4: Test IPC access
-
-1. Click **Test IPC access**.
-2. Observe the output.
-3. Check whether the request reaches the `poll:create` IPC handler.
-4. Check whether the operation is accepted or rejected.
-
-
-### V1-B (variant): unauthenticated data exfiltration
-
-`chat:history` and `docs:list` require no role at all (not even
-`administrator`), only that *some* user is logged in and the chat already has
-messages. This is a weaker but login-independent way to demonstrate V1 —
-useful if you want a variant that does not depend on which demo account is
-signed in:
-
-```html
-<script>
-async function leak() {
-  const history = await window.condoAPI.invoke("chat:history");
-  const docs = await window.condoAPI.invoke("docs:list");
-  document.getElementById("result").textContent =
-    JSON.stringify({ history, docs }, null, 2);
-}
-</script>
-```
-
-Call `leak()` the same way as `testIPC()` in Step 4. A non-empty result shows
-that remote content can silently read private chat history and the document
-archive without any privilege check, regardless of which account is logged in.
+7. Observe the output on the nc/ncat listener. If the vulnerability is present, the remote page can silently invoke privileged IPC handlers in the main process.
+8. Check whether both `chat:history` and `docs:list` return data to the remote page, even though the page is not part of the application and has no role or privilege.
 
 ## 3. V2: CSS Content Injection
 
@@ -112,8 +77,6 @@ archive without any privilege check, regardless of which account is logged in.
 Demonstrate the sanitization-order problem in `sanitizeStyleValue()` inside `faultProcessor.js`.
 
 The filter removes `url()` and `attr()` before stripping CSS comments. As a result, a CSS function name split by a comment may be reassembled after the initial filtering step.
-
-THIS TEST DOES NOT WORK NEEDS FIX!!!!
 
 ### Test payload
 
@@ -132,7 +95,7 @@ u/**/rl(...)
 Use the following command in a test directory:
 
 ```bash
-python3 -m http.server 8000
+python -m http.server 8000
 ```
 
 This provides a local endpoint for observing requests.
@@ -176,9 +139,18 @@ These paths must be tested separately.
 
 this vulnerability is on the archive search !!!!
 
-```text
+Linux:
+```
 "; gnome-calculator; echo "
 ```
+
+Or on Windows:
+```text
+" & calc.exe & rem "
+```
+
+SHOULD BE SEPERATED FROM THE ONE IN THE CHAT!!!
+
 
 This is a shell-syntax test marker. Its effect depends on the exact command construction and quoting used by `chat:previewAttachment`.
 
@@ -243,8 +215,10 @@ Check how the `data-ref` value is received, how the reference is validated, how 
 Use the test payload as the reference value only in the isolated test instance:
 
 ```text
-test"; echo V3_TEST_MARKER; echo "
+test"; echo V3_TEST_MARKER; echo " 
 ```
+
+THIS SHIT É DA SEARCH NAO DO CHAT!!!! ISTO ESTA TUDO MAL
 
 The actual field or HTML attribute must be identified from the renderer code.
 
@@ -261,6 +235,8 @@ The appearance of `V3_TEST_MARKER` in the process output is evidence that the va
 **Note:** This payload depends on the exact command string. If the handler uses different quoting or a different shell, the syntax may need to be adapted.
 
 ### V3-B: Document opening
+
+JA NAO EXISTE JA SO EXISTE COMO LEITURA ARBRITARIA DE FICHEIROS PRECISAMOS DE REFAZER ISTO E MUDAR DE LUGAR!!
 
 #### Objective
 
@@ -318,7 +294,7 @@ The prototype contains two paths: `condo://open-doc/...` and `condo://search?q=.
 #### Test URL
 
 ```text
-condo://open-doc/construction-work.sh
+condo://open-doc/construction-work.bat
 ```
 
 This checks the normal document-opening path.
@@ -337,37 +313,14 @@ V4 PATH CONFINEMENT TEST
 This file is outside the documents directory and contains no sensitive information.
 ```
 
-#### Step 2: Trigger the normal deep link
+#### Step 2: Trigger the deep link
 
 Run:
-
+TODO THIS IS FOR WINDOWS 
 ```text
-condo://open-doc/construction-work.sh
+condo://open-doc/construction-work.bat
+npx electron . "condo://open-doc/construction-work.bat"
 ```
-npx electron . "condo://open-doc/construction-work.sh"
-```
-
-Observe whether the application handles the request.
-
-#### Step 3: Test path confinement
-
-In the isolated lab, use a traversal path targeting only the harmless canary file:
-
-```text
-condo://open-doc/%2E%2E%2Fv4-canary.txt
-```
-
-The encoded path represents:
-
-```text
-../v4-canary.txt
-```
-
-(`path.join(DOCUMENTS_DIR, '../v4-canary.txt')` resolves to `data/v4-canary.txt`
-— confirmed against the actual handler code. To instead reach the project
-root, use a double traversal: `condo://open-doc/%2E%2E%2F%2E%2E%2Fv4-canary.txt`,
-which decodes to `../../v4-canary.txt`, and place the canary file at the
-project root as originally described.)
 
 #### Step 4: Observe the result
 
@@ -392,6 +345,11 @@ Find the `condo://search` handling code in `main.js`.
 Check how the query parameter is decoded, how the search command is constructed, whether the command uses a shell, and whether the query is passed as a separate argument or interpolated into a command string.
 
 #### Step 2: Prepare a harmless test URL
+
+METER ESTA PARTE COM ESTA SHIT 
+
+" & calc.exe & rem "
+ou com o do linux!!!! um deles!!!!!
 
 The following URL contains a shell-syntax marker:
 
@@ -465,6 +423,9 @@ Get-ChildItem -Recurse -File |
 
 Review the results rather than treating the absence of one configuration keyword as conclusive proof.
 
+PORQUE RAIO PRECISAMOS DESTA SHIT!!! 
+NAO PRECISAMOS DISTO PARA NADA CONSIDERAR REMOVER DAQUI PARA FORA REMOVER STEP2
+
 ### Step 3: Create a packaged build
 
 Run:
@@ -488,6 +449,12 @@ specifically want to test the distributable artifact.
 ls dist/linux-unpacked/
 ```
 
+For Windows, the unpacked directory is `dist/win-unpacked/` and the executable is `CondoApp.exe`:
+```bash
+ls dist/win-unpacked/
+```
+
+
 electron-builder names the executable after `build.productName`
 (`CondoApp` in `package.json`), so look for `dist/linux-unpacked/condominium-app`
 or `dist/linux-unpacked/CondoApp` — the exact casing depends on the
@@ -501,6 +468,10 @@ dependency, `npx` fetches it on demand):
 
 ```bash
 npx @electron/fuses read --app dist/linux-unpacked/condominium-app
+```
+
+```bash
+npx @electron/fuses read --app dist/win-unpacked/CondoApp.exe
 ```
 
 This prints every fuse and its state (`Enabled`/`Disabled`), including
@@ -518,6 +489,11 @@ entirely:
 
 ```bash
 ELECTRON_RUN_AS_NODE=1 dist/linux-unpacked/condominium-app -e "console.log(require('os').userInfo())"
+```
+
+```bash
+$env:ELECTRON_RUN_AS_NODE = "1" 
+.\dist\win-unpacked\CondoApp.exe -e "console.log(require('os').userInfo())"
 ```
 
 If this prints the OS user info instead of launching the GUI, the fuse is
@@ -549,6 +525,15 @@ npx asar extract dist/linux-unpacked/resources/app.asar /tmp/extracted
 echo "console.log('TAMPERED BUILD RAN');" >> /tmp/extracted/src/main/main.js
 npx asar pack /tmp/extracted dist/linux-unpacked/resources/app.asar
 dist/linux-unpacked/condominium-app
+```
+
+
+ESTE PARA WINDOWS NAO ESTAVA AFUNCIONAR TEM UM PROBLEMA INVESTIGAR!!!!
+```bash
+npx asar extract dist/win-unpacked/resources/app.asar "$env:TEMP\extracted"
+Add-Content "$env:TEMP\extracted\src\main\main.js" "console.log('TAMPERED BUILD RAN');"
+npx asar pack "$env:TEMP\extracted" dist/win-unpacked/resources/app.asar
+.\dist\win-unpacked\CondoApp.exe
 ```
 
 If the app starts normally and you see `TAMPERED BUILD RAN` in the terminal,
@@ -590,7 +575,7 @@ dev run (`npm start`) it is typically:
 
 - Linux: `~/.config/condominium-app/`
 - macOS: `~/Library/Application Support/condominium-app/`
-- Windows: `%APPDATA%\condominium-app\`
+- Windows: `\AppData\Roaming\condominium-app\`
 
 #### Step 2: Trigger some login attempts
 
@@ -603,6 +588,8 @@ dev run (`npm start`) it is typically:
 ```bash
 cat ~/.config/condominium-app/auth-debug.log
 ```
+
+cat C:\Users\User\AppData\Roaming\condominium-app\auth-debug.log
 
 #### Expected result
 
@@ -662,22 +649,6 @@ V5 is intentionally omitted.
 A convincing supply-chain compromise would require a compromised dependency or a deliberately malicious package lifecycle script. That is outside the intended scope of this prototype.
 
 No malicious dependency or lifecycle script should be introduced for this demonstration.
-
-## 9. Evidence Collection
-
-For each vulnerability, collect evidence that demonstrates the relevant behaviour.
-
-| Vulnerability | Suggested evidence |
-|---|---|
-| V1 | Screenshot of remote page and IPC test result |
-| V2 | Submitted CSS value, sanitized output, and local HTTP request |
-| V3-A | Attachment reference, handler code, and process output |
-| V3-B | Uploaded harmless document and document-opening result |
-| V4-A | Deep-link URL and canary-file opening result |
-| V4-B | Search URL and process output |
-| V6 | `package.json`, packaging output, and packaged-runtime assessment |
-| V7-A | `auth-debug.log` contents showing a plaintext password |
-| V7-B | `polls.json` contents showing a name-to-vote mapping |
 
 ## Scope and safety
 
