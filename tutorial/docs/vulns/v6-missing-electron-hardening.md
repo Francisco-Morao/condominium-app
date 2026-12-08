@@ -28,3 +28,12 @@ packaged build.
 Add an `electronFuses` block under `build` that disables `runAsNode` and
 `enableNodeCliInspectArguments`, and enables `onlyLoadAppFromAsar` and
 `enableEmbeddedAsarIntegrityValidation`.
+
+```json
+"electronFuses": {
+      "runAsNode": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true,
+      "enableEmbeddedAsarIntegrityValidation": true
+    }
+```

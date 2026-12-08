@@ -552,7 +552,6 @@ ipcMain.handle('archive:search', (event, { query }) => {
     // VULN (V3-A): string interpolation directly into a shell command.
     // grep is run through the shell, so `term` is NOT a single argv entry —
     // it is substituted straight into the command line.
-    // test"; gnome-calculator; echo "
     const cmd = `grep -ril "${term}" "${DOCUMENTS_DIR}"`;
 
     exec(cmd, { timeout: 5000 }, (error, stdout, stderr) => {
