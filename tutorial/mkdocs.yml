@@ -1,0 +1,66 @@
+# Condominium App — vulnerability walkthrough site.
+#
+# Build/serve from THIS directory so snippet paths resolve against the repo root:
+#   cd tutorial && mkdocs serve
+#   cd tutorial && mkdocs build --strict
+# (The CI workflow cd's into tutorial/ for the same reason.)
+
+site_name: Condominium App — Vulnerability Walkthrough
+site_description: A hands-on walkthrough of the intentional vulnerabilities in the Condominium App, an academic Electron test target for vulnerability-detection research.
+# TODO: replace with the repo that actually hosts this (GitHub username/org + repo name).
+site_url: https://Francisco-Morao.github.io/condominium-app/
+repo_url: https://github.com/Francisco-Morao/condominium-app
+repo_name: Francisco-Morao/condominium-app
+edit_uri: edit/main/tutorial/docs/
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.footer
+    - navigation.top
+    - content.code.copy
+    - content.code.annotate
+    - search.highlight
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      base_path:
+        - ..
+      check_paths: true
+  - pymdownx.superfences
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Vulnerabilities by example:
+      - Overview: vulns/index.md
+      - V1. Remote content in a privileged window: vulns/v1-remote-content-privileged-window.md
+      - V2. CSS content injection: vulns/v2-css-content-injection.md
+      - V3. Data-to-sink / command injection: vulns/v3-data-to-sink-command-injection.md
+      - V4. Custom-protocol / deep-link injection: vulns/v4-custom-protocol-deep-link.md
+      - V6. Missing Electron runtime hardening: vulns/v6-missing-electron-hardening.md
+      - V7. Local state access: vulns/v7-local-state-access.md
