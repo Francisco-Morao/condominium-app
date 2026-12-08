@@ -15,6 +15,10 @@ with a `// VULN (...)` comment.
 Start with the [vulnerability overview](vulns/index.md) for the full
 registry, or jump straight to a specific class in the navigation.
 
+For a guided tour of how the desktop application is put together, see
+[Building the Electron app](electron-app/index.md). It covers the main process,
+renderer, preload bridge, IPC, configuration, and packaging.
+
 ## Running the app
 
 ```bash

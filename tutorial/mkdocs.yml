@@ -56,6 +56,12 @@ markdown_extensions:
 
 nav:
   - Home: index.md
+  - Building the Electron app:
+      - Overview: electron-app/index.md
+      - Getting started: electron-app/getting-started.md
+      - Main process: electron-app/main-process.md
+      - Renderer, preload and IPC: electron-app/renderer-preload-ipc.md
+      - Configuration and packaging: electron-app/configuration-and-packaging.md
   - Vulnerabilities by example:
       - Overview: vulns/index.md
       - V1. Remote content in a privileged window: vulns/v1-remote-content-privileged-window.md
