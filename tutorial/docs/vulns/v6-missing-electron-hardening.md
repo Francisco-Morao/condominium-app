@@ -14,6 +14,11 @@ With no fuses set, Electron ships its defaults in the packaged build:
 packaged app as a plain Node process, attach a debugger to its running Node
 context, or tamper with its ASAR archive — all undetected.
 
+This is particuarly dangerous because:
+ - The app can be run as a plain Node.js process, allowing for arbitrary code execution.
+ - A debugger can be attached to the running app, enabling runtime code execution and memory inspection.
+ - The ASAR archive can be tampered with without detection, allowing for persistence and backdoor access.
+
 This one can only be assessed against a packaged build (`npm run package`),
 not `npm start`.
 
