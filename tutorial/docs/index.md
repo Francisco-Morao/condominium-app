@@ -1,6 +1,6 @@
 # Condominium App — Vulnerability Walkthrough
 
-> ⚠️ **Intentionally vulnerable — for academic and research use only.** This
+> **Intentionally vulnerable — for academic and research use only.** This
 > site documents real, deliberate security flaws in the Condominium App, an
 > Electron prototype built as a test target for vulnerability-detection
 > research. Do not deploy the app, and run every reproduction step below in a
