@@ -15,8 +15,17 @@ document upload and archive, drag-and-drop import, and polls.
 condominium-app/
 ├── src/
 │   ├── main/
-│   │   ├── main.js           # app lifecycle, IPC handlers, condo:// protocol,
-│   │   │                     # demo credential checks, encrypted session
+│   │   ├── main.js           # app lifecycle and module registration
+│   │   ├── auth.js           # authentication and remembered sessions
+│   │   ├── chat.js           # chat IPC handlers
+│   │   ├── documents.js      # document and archive IPC handlers
+│   │   ├── paths.js          # shared application data paths
+│   │   ├── polls.js          # poll IPC handlers and persistence
+│   │   ├── protocol.js       # condo:// protocol handling
+│   │   ├── state.js          # shared in-memory session state
+│   │   ├── windows.js        # BrowserWindow creation
+│   │   └── contextMenu.js    # context-menu IPC handler
+│   ├── preload/
 │   │   └── preload.js        # window.condoAPI via contextBridge
 │   ├── utility/
 │   │   └── faultProcessor.js # utility process: Markdown-like → HTML, CSS filtering
@@ -25,17 +34,17 @@ condominium-app/
 │       ├── styles.css
 │       └── renderer.js
 ├── data/documents/            # seeded demo documents
-├── toUpload/                  # canary scripts used by the V4 path-traversal PoC
-├── exploits/                  # one benign proof-of-concept per vulnerability
+├── toUpload/                  # test fixtures for vulnerability research
 ├── tutorial/                  # the MkDocs Material vulnerability walkthrough site
-├── v1-test.html               # test page for the V1 PoC
-├── VULNERABILITIES.md         # the registry: every flaw, where it is, and its fix
+├── v1-test.html               # local test page for V1
+├── VULNERABILITIES.md         # short index of the tutorial pages
 └── package.json
 ```
 
-- `main.js`: Electron main process, BrowserWindow configuration, IPC handlers,
-  custom `condo://` protocol handling, local demo credential checks, and
-  encrypted remembered-session persistence.
+- `main.js`: Electron app lifecycle and registration of feature handlers.
+- Main-process feature modules: authentication, chat, documents, polls,
+  protocol handling, windows, and context-menu behavior are split by
+  responsibility under `src/main/`.
 - `preload.js`: exposes `window.condoAPI` through `contextBridge`. It includes
   fixed-channel wrappers and an intentionally broad `invoke()` passthrough.
 - `faultProcessor.js`: utility process that converts basic Markdown-like
@@ -75,14 +84,12 @@ npm run package
 The configured targets are AppImage (Linux), NSIS (Windows), and a directory
 build (macOS).
 
-## Vulnerability test cases
+## Vulnerability walkthrough
 
-See [`VULNERABILITIES.md`](./VULNERABILITIES.md) for the full list of
-intentional vulnerability test cases (V1–V7), with step-by-step reproduction
-instructions, the payload for each, and a short explanation of the root
-cause behind each one. Each flaw is marked in the source with a
-`// VULN (<ID>)` comment and has a benign proof-of-concept walkthrough in
-[`exploits/`](exploits/).
+The [`tutorial`](tutorial/) contains the explanations and safe local checks
+for the intentional vulnerability test cases (V1–V7). See
+[`VULNERABILITIES.md`](./VULNERABILITIES.md) for a short index. Each flaw is
+marked in the source with a `// VULN (<ID>)` comment.
 
 ```bash
 grep -rn "VULN (V" src --include="*.js"   # locate every intentional flaw

@@ -280,6 +280,77 @@ $('#btn-send-chat').addEventListener('click', async () => {
 window.condoAPI.onNewMessage((msg) => addMessageToDOM(msg));
 
 // ---------------------------------------------------------------------------
+// Document upload
+// ---------------------------------------------------------------------------
+
+$('#btn-upload').addEventListener('click', async () => {
+  const fileInput = $('#file-upload');
+  const categoryInput = $('#category-upload');
+  const button = $('#btn-upload');
+
+  const file = fileInput.files[0];
+
+  if (!file) {
+    alert('Please select a document to upload.');
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = 'Uploading...';
+
+  try {
+    // Read file and convert to Base64
+    const contentBase64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+
+      reader.onload = () => {
+        const data = reader.result;
+
+        if (typeof data !== 'string') {
+          reject(new Error('Invalid file data.'));
+          return;
+        }
+
+        resolve(data.split(',')[1]);
+      };
+
+      reader.onerror = () => {
+        reject(new Error('Could not read the selected file.'));
+      };
+
+      reader.readAsDataURL(file);
+    });
+
+    // Send document to main process through preload
+    const result = await window.condoAPI.uploadDocument(
+      file.name,
+      contentBase64,
+      categoryInput.value
+    );
+
+    if (!result || !result.ok) {
+      alert(result?.error || 'Document upload failed.');
+      return;
+    }
+
+    alert('Document uploaded successfully!');
+
+    // Reset input
+    fileInput.value = '';
+
+    // Refresh document archive
+    await listDocuments();
+
+  } catch (error) {
+    console.error('Upload error:', error);
+    alert('An error occurred while uploading the document.');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Upload';
+  }
+});
+
+// ---------------------------------------------------------------------------
 // Documents (list + inline actions)
 // ---------------------------------------------------------------------------
 

@@ -5,19 +5,19 @@
 preload exposes a generic `invoke(channel, ...)` passthrough, so the
 untrusted window can call any IPC channel by name:
 
-```js title="src/main/preload.js"
---8<-- "src/main/preload.js:36:46"
+```js title="src/preload/preload.js"
+--8<-- "src/preload/preload.js:36:46"
 ```
 
 Two data-returning handlers skip the `isTrustedSender()` check every other
 handler uses:
 
-```js title="src/main/main.js (chat:history)"
---8<-- "src/main/main.js:380:383"
+```js title="src/main/chat.js (chat:history)"
+--8<-- "src/main/chat.js:40:43"
 ```
 
-```js title="src/main/main.js (docs:list)"
---8<-- "src/main/main.js:484:491"
+```js title="src/main/documents.js (docs:list)"
+--8<-- "src/main/documents.js:59:67"
 ```
 
 Combined, the untrusted preview window can call both and get real
@@ -26,9 +26,41 @@ ever passing a sender check.
 
 ## Try it
 
-See [`exploits/v1-remote-content-privileged-window.md`](https://github.com/Francisco-Morao/condominium-app/tree/main/exploits/v1-remote-content-privileged-window.md)
-for the full reproduction steps, using the test page shipped at
-[`v1-test.html`](https://github.com/Francisco-Morao/condominium-app/tree/main/v1-test.html).
+Use only seeded demo content in an isolated local environment. The test page
+displays the results in its own window and sends only a fixed, non-sensitive
+test marker to a listener bound to loopback. It never sends the chat history
+or document listing to the listener.
+
+1. From the repository root, start a local static server:
+
+   ```bash
+   python -m http.server 8000 --bind 127.0.0.1
+   ```
+
+2. In a second terminal, start a loopback-only listener. With Ncat on Linux:
+
+   ```bash
+   ncat --listen --verbose --bind 127.0.0.1 --port 9000
+   ```
+
+   On Windows PowerShell, use Ncat from Nmap:
+
+   ```powershell
+   ncat.exe --listen --verbose --bind 127.0.0.1 --port 9000
+   ```
+
+3. In a third terminal, start the app with `npm start` and sign in using the
+   demo administrator account listed in the [getting started guide](../electron-app/getting-started.md).
+
+4. Send `http://127.0.0.1:8000/v1-test.html` in a chat message, then open the
+   link in the app.
+
+5. The preview window displays the chat history and document listing returned
+   by the two IPC handlers. The listener receives only the fixed marker
+   `V1 test marker: privileged IPC bridge is reachable.` This confirms that
+   the bridge was reached without forwarding application data.
+
+The test page is [`v1-test.html`](https://github.com/Francisco-Morao/condominium-app/blob/main/v1-test.html).
 
 ## The fix
 

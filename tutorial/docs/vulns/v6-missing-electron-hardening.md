@@ -21,12 +21,36 @@ This is particuarly dangerous because:
 
 This one can only be assessed against a packaged build (`npm run package`),
 not `npm start`.
+The missing fuses do not create remote code execution by themselves; they
+increase the impact of local code execution or write access already obtained
+by other means.
 
 ## Try it
 
-See [`exploits/v6-missing-electron-hardening.md`](https://github.com/Francisco-Morao/condominium-app/tree/main/exploits/v6-missing-electron-hardening.md)
-for commands that read the fuses and prove each of the three issues on a
-packaged build.
+This is a configuration check, not a runtime exploit demonstration:
+
+1. From the repository root, build the local package with `npm run package`.
+2. Check whether fuse settings are configured.
+
+   Linux/macOS:
+
+   ```bash
+   grep -n "electronFuses" package.json || echo "No electronFuses configuration found."
+   ```
+
+   Windows PowerShell:
+
+   ```powershell
+   if (Select-String -Path .\package.json -Pattern "electronFuses") {
+     "electronFuses configuration found."
+   } else {
+     "No electronFuses configuration found."
+   }
+   ```
+
+3. In this repository, the expected result is that no `electronFuses`
+   configuration is present. Do not launch the packaged app with Node/debug
+   flags or modify its archive to perform this check.
 
 ## The fix
 

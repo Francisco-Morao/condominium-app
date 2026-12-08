@@ -22,29 +22,17 @@ instead.
 | **V6** | [`package.json:21`](package.json) (`build` section) | No `electronFuses` key, so `RunAsNode`/`EnableNodeCliInspectArguments` ship enabled (Electron defaults) and `OnlyLoadAppFromAsar`/`EnableEmbeddedAsarIntegrityValidation` ship disabled | Run a **packaged** build with `ELECTRON_RUN_AS_NODE=1`, with `--inspect`, or after tampering with the ASAR | Re-launch as plain Node, attach a debugger to the running Node context, or tamper with the ASAR undetected | Add an `electronFuses` block: disable `runAsNode`/`enableNodeCliInspectArguments`, enable `onlyLoadAppFromAsar`/`enableEmbeddedAsarIntegrityValidation` | [`vulns/v6-missing-electron-hardening.md`](tutorial/docs/vulns/v6-missing-electron-hardening.md) | [`exploits/v6-missing-electron-hardening.md`](exploits/v6-missing-electron-hardening.md) |
 | **V7** | [`src/main/main.js:24`](src/main/main.js) (V7-A, `logAuthAttempt` L185), [`src/main/main.js:32`](src/main/main.js) (V7-B, `persistPolls` L582) | Auth log (`fs.appendFileSync`) and `polls.json` (`fs.writeFileSync`) are written in plain text with default permissions — unlike the remembered session a few lines above, which correctly uses `safeStorage` + `chmod 0600` | V7-A: fail/succeed a login. V7-B: create a poll and vote | V7-A: plaintext credentials in `auth-debug.log`. V7-B: vote-anonymity break — `polls.json` maps the voter's real name directly to their vote | Apply the same `safeStorage` + `chmod 0600` treatment to both files, or stop storing the voter's name against the vote | [`vulns/v7-local-state-access.md`](tutorial/docs/vulns/v7-local-state-access.md) | [`exploits/v7-local-state-access.md`](exploits/v7-local-state-access.md) |
 
-## Re-verifying after code changes
+## Instructions
 
-Line numbers move easily. Re-locate the sinks with:
+The tutorial pages contain the explanations, safe local checks, and
+mitigations. This file is only an index.
 
-```bash
-grep -rn "VULN (V" src --include="*.js" # Linux
-```
-
-```Powershell
-findstr /s /n /c:"VULN (V" src\*.js # Windows
-```
-
-Key sinks to confirm still exist: the two sender-check-free handlers
-`chat:history`/`docs:list` (V1), the `invoke()` passthrough in `preload.js`
-(V1), the comment-stripping order in `sanitizeStyleValue()` (V2), the two
-`exec(` calls in `main.js` (V3), the unvalidated `destination`/`cmd` in
-`handleDeepLink()` (V4), the missing `electronFuses` key in `package.json`
-(V6), and the two unprotected writes next to the correctly-protected
-remembered session (V7).
-
-## Scope and safety
-
-These vulnerabilities are intentional test cases, not recommended
-implementation patterns. Run the application only in a disposable virtual
-machine or another isolated test environment. Do not use real personal data,
-credentials, or documents.
+| ID | Vulnerability | Tutorial |
+|---|---|---|
+| V1 | Remote content in a privileged window | [V1 tutorial](tutorial/docs/vulns/v1-remote-content-privileged-window.md) |
+| V2 | CSS content injection | [V2 tutorial](tutorial/docs/vulns/v2-css-content-injection.md) |
+| V3 | Data-to-sink / command injection | [V3 tutorial](tutorial/docs/vulns/v3-data-to-sink-command-injection.md) |
+| V4 | Custom-protocol / deep-link injection | [V4 tutorial](tutorial/docs/vulns/v4-custom-protocol-deep-link.md) |
+| V5 | Supply-chain compromise | Intentionally omitted |
+| V6 | Missing Electron runtime hardening | [V6 tutorial](tutorial/docs/vulns/v6-missing-electron-hardening.md) |
+| V7 | Local state access | [V7 tutorial](tutorial/docs/vulns/v7-local-state-access.md) |

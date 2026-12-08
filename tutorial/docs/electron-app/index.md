@@ -52,7 +52,8 @@ Main: ipcMain.handle(...) / webContents.send(...)
 ```
 
 In this app, the renderer and preload are under `src/renderer/` and
-`src/main/`. The IPC handlers are in `src/main/main.js`; the separate
+`src/preload/`. The main-process entry point is `src/main/main.js`, and its
+IPC handlers are split across feature modules in `src/main/`. The separate
 formatter is `src/utility/faultProcessor.js`.
 
 ## Learn in this order
@@ -72,7 +73,17 @@ formatter is `src/utility/faultProcessor.js`.
 package.json                 npm scripts, Electron entry point, build settings
 src/
   main/
-    main.js                  lifecycle, BrowserWindow, IPC handlers, local work
+    main.js                  app lifecycle and module registration
+    auth.js                  authentication and remembered sessions
+    chat.js                  chat handlers
+    documents.js             document and archive handlers
+    paths.js                 shared application data paths
+    polls.js                 poll handlers and persistence
+    protocol.js              condo:// URL handling
+    state.js                 shared in-memory session state
+    windows.js               BrowserWindow creation
+    contextMenu.js           context-menu handler
+  preload/
     preload.js               contextBridge and renderer-facing API
   renderer/
     index.html               page structure and Content Security Policy

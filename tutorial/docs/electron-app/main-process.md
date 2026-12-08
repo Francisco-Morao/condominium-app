@@ -2,8 +2,8 @@
 
 The main process is the desktop application's trusted coordinator. In this
 repository it is `src/main/main.js`, selected by the `main` field in
-`package.json`. It imports Electron APIs and Node.js modules, creates windows,
-registers IPC handlers, and performs local operations.
+`package.json`. It coordinates application startup and registers feature
+modules for windows, IPC handlers, protocol handling, and local operations.
 
 ## Application lifecycle
 
@@ -26,7 +26,7 @@ const win = new BrowserWindow({
   width: 1120,
   height: 760,
   webPreferences: {
-    preload: path.join(__dirname, 'preload.js'),
+    preload: path.join(__dirname, '..', 'preload', 'preload.js'),
     contextIsolation: true,
     nodeIntegration: false,
     sandbox: true
@@ -106,8 +106,15 @@ input; the research prototype intentionally demonstrates unsafe cases.
 
 ## Where to read the implementation
 
-- Window and protocol setup: `src/main/main.js`
-- Authentication and session persistence: `src/main/main.js`
-- IPC handlers: `src/main/main.js`
+- Application lifecycle and module registration: `src/main/main.js`
+- Window creation: `src/main/windows.js`
+- Authentication and session persistence: `src/main/auth.js`
+- Chat handlers: `src/main/chat.js`
+- Document and archive handlers: `src/main/documents.js`
+- Shared application data paths: `src/main/paths.js`
+- Poll handlers and persistence: `src/main/polls.js`
+- Protocol handling: `src/main/protocol.js`
+- Shared in-memory session state: `src/main/state.js`
+- Context menu handler: `src/main/contextMenu.js`
 - Text formatter: `src/utility/faultProcessor.js`
-- Bridge functions visible to the renderer: `src/main/preload.js`
+- Bridge functions visible to the renderer: `src/preload/preload.js`

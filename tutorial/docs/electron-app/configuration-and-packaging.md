@@ -63,11 +63,11 @@ and build environment.
 ## Runtime configuration lives in the main process
 
 Not every Electron setting is in `package.json`. The `BrowserWindow` security
-preferences are set in `src/main/main.js`:
+preferences are set in `src/main/windows.js`:
 
 ```js
 webPreferences: {
-  preload: path.join(__dirname, 'preload.js'),
+  preload: path.join(__dirname, '..', 'preload', 'preload.js'),
   contextIsolation: true,
   nodeIntegration: false,
   sandbox: true
@@ -110,9 +110,13 @@ package.json
   └─ electron-builder targets and protocol declaration
 
 src/main/main.js
-  ├─ BrowserWindow webPreferences
-  ├─ app lifecycle and IPC behavior
-  └─ runtime protocol handling and local storage
+  └─ app lifecycle and module registration
+
+src/main/windows.js
+  └─ BrowserWindow webPreferences
+
+src/main/{auth,chat,contextMenu,documents,paths,polls,protocol,state,windows}.js
+  └─ feature-specific handlers and runtime behavior
 
 src/renderer/index.html
   └─ renderer Content Security Policy

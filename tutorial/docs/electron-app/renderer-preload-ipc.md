@@ -32,7 +32,7 @@ security boundary.
 
 ## Preload and context bridge
 
-`src/main/preload.js` imports `contextBridge` and `ipcRenderer`, then exposes
+`src/preload/preload.js` imports `contextBridge` and `ipcRenderer`, then exposes
 `condoAPI` in the page's main world. A wrapper binds a named UI operation to a
 specific channel:
 
