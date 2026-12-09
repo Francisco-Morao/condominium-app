@@ -18,17 +18,34 @@ function handleDeepLink(rawUrl, getMainWindow) {
   if (parsed.protocol !== `${PROTOCOL}:`) return;
 
   if (parsed.hostname === 'open-doc') {
-    const filename = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
+    const filename = decodeURIComponent(
+      parsed.pathname.replace(/^\/+/, '')
+    );
+
     const destination = path.join(DOCUMENTS_DIR, filename);
-    execFile('cmd.exe', ['/d', '/s', '/c', destination], (error, stdout, stderr) => {
+
+    try {
+      const error = shell.openPath(destination);
+
       const mainWindow = getMainWindow();
+
       if (mainWindow) {
         mainWindow.webContents.send('deeplink:result', {
           ok: !error,
-          output: (stdout || stderr || String(error || '')).toString().trim()
+          output: error || 'File opened successfully.'
         });
       }
-    });
+    } catch (error) {
+      const mainWindow = getMainWindow();
+
+      if (mainWindow) {
+        mainWindow.webContents.send('deeplink:result', {
+          ok: false,
+          output: String(error.message || error)
+        });
+      }
+    }
+
     return;
   }
 
