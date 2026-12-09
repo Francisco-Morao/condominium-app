@@ -1,6 +1,6 @@
-const { app } = require('electron');
+const { app, shell } = require('electron');
 const path = require('path');
-const { execFile, exec } = require('child_process');
+const { exec } = require('child_process');
 const { DOCUMENTS_DIR } = require('./paths');
 
 const PROTOCOL = 'condo';
