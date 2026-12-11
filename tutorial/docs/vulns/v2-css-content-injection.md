@@ -5,7 +5,25 @@ structure is parsed safely by `sanitize-html`, but the *value* of the
 `style` attribute goes through a hand-rolled filter:
 
 ```js title="src/utility/faultProcessor.js"
---8<-- "src/utility/faultProcessor.js:16:34"
+// ---------------------------------------------------------------------------
+// Chat "highlight" feature: allows <span style="..."> for urgent messages.
+// The HTML structure is parsed correctly by sanitize-html (battle-tested),
+// but the VALUE of the style attribute is cleaned by our own ad-hoc filter
+// below — same split as Microsoft Teams' real client-side sanitizer
+// (NDSS'23 paper, Sec. III-B1): (1) strip url()/attr(), (2) drop
+// unwhitelisted declarations by naive ';' split, (3) strip CSS comments.
+// Running (3) AFTER (2) is exactly the ordering bug from the paper.
+// ---------------------------------------------------------------------------
+const ALLOWED_STYLE_PROPS = ['color', 'font-weight', 'text-decoration', 'background-image'];
+
+function sanitizeStyleValue(raw) {
+  let value = String(raw || '');
+
+  // Step 1: remove url()/attr() function calls.
+  value = value.replace(/url\s*\([^)]*\)/gi, '');
+  value = value.replace(/attr\s*\([^)]*\)/gi, '');
+
+  // Step 2: keep only whitelisted declarations (naive ';' split — does not
 ```
 
 The filter strips `url()`/`attr()` calls, then keeps only whitelisted

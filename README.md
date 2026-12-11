@@ -68,8 +68,8 @@ a server and must not protect real data. Demo credentials:
 
 | Username | Password | Role |
 |---|---|---|
-| `admin` | `Admin-demo-2026!` | Administration |
-| `resident` | `Resident-demo-2026!` | Resident |
+| `admin` | `admin` | Administration |
+| `resident` | `resident` | Resident |
 
 Passwords are checked in the main process against salted `scrypt` hashes.
 “Remember me” stores an encrypted, 30-day session using Electron `safeStorage`.

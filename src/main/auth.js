@@ -21,17 +21,30 @@ const DEMO_USERS = new Map([
     name: 'Dr. Helena Costa (Administration)',
     role: 'administrator',
     salt: 'ff129138314b2eaf675aec9ce0b2eda0',
-    passwordHash: 'c9a3157e876b29c03cfb2cf59af67ba3d6d97d8a96ee6a05dcfbb60d463608af47261d881aae5cf970459d7551141d0c61ff5cc3b6eb39f5ac9655393c616643'
+    passwordHash: 'b4bc79b5c81f2fe52ee9964a1ff947d865fdc9e0b4ae91f16f3524ab750f5cfb4c334f964737f555b447f73c0a30f004672ca1d3e97a0f55fca119d016227533'
   }],
   ['resident', {
     username: 'resident',
     name: 'João Pereira (Unit 3B)',
     role: 'resident',
     salt: 'd50361278624138073e85a2bda2aee73',
-    passwordHash: '5e6f22585aed5d341bc1ea8334154b499f70dcab8313c2c21687690727128bec53b9ba19ce211dfd42c2c5e94d29f8ae0e163faf70c006ec118d4f36a79fefde'
+    passwordHash: 'e9c5cb6d69863c6d9e4b077be388df74194a5a2d670344f584e09ac2d175b02c9a412a08abe74ce115ba90ffb005c6c446b31cd2b2574806781f664b27390ddb'
   }]
 ]);
 
+
+// isTrustedSender() identifies the FRAME that sent an IPC message, by its URL.
+// The check, url.startsWith('file://'), assumed "file:// = our app". It isn't:
+//   - file:// says where a page was loaded from (local disk), not who wrote it.
+//     Another app's HTML, or a file the attacker dropped on disk, is file:// too.
+//   - file:// pages have no distinct origin (it is "null"), so there is nothing
+//     that tells our page apart from any other local page.
+//   - So a foreign local page opened in a window that has our preload (the chat
+//     link preview) gets window.condoAPI AND passes the check (see V8).
+// condoapp://app is served only by our own protocol handler, so an exact origin
+// match means "a page we serve", not "any local file".
+// Limit: this proves which page sent the message, not which script. Injected
+// script inside our own page still passes, so handlers must validate arguments.
 function isTrustedSender(event) {
   const url = event.senderFrame?.url || '';
   return url.startsWith('file://');

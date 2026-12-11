@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>QuickNotes - Help Center</title>
+</head>
+<body>
+  <h1>QuickNotes Help Center</h1>
+  <p>You searched for:</p>
+  <div id="results">Type a term to search the help articles.</div>
+
+  <script>
+    // READ THIS FIRST.
+    //
+    // This file is a stand-in for a page that belongs to a DIFFERENT
+    // application ("QuickNotes") that happens to be installed on the same
+    // computer. It is NOT part of condominium-app, and it is NOT malicious.
+    //
+    // It does one very ordinary, benign thing: it echoes the user's search
+    // term back into the page so the user can see what they searched for.
+    // Thousands of real help pages, settings pages and about screens do this.
+    //
+    // That single benign line below is a reflected DOM sink. It is the
+    // "foreign script" gadget described in the XGuard paper (CCS 2022),
+    // Section 2.3, "Finding New Attack Surfaces". The attacker does not write
+    // this file. They only abuse the fact that it is already on disk and that
+    // it reflects its input without escaping.
+    const term = new URLSearchParams(location.search).get('q') || '';
+    document.getElementById('results').innerHTML = term;
+  </script>
+</body>
+</html>

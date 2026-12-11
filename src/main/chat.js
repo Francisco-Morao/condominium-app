@@ -76,7 +76,12 @@ function registerChatHandlers({ getFaultProcess }) {
     } catch {
       return { ok: false, error: 'Invalid URL.' };
     }
-    if (!['http:', 'https:'].includes(parsed.protocol)) {
+    // VULN (V8): accepting the file: scheme here lets this privileged preview
+    // window load ANY local page, including benign pages that belong to OTHER
+    // applications installed on the machine. That foreign page runs in a window
+    // that shares preload.js, so it receives window.condoAPI. See the XGuard
+    // paper (CCS 2022) Sec. 2.3 and exploits/v8-foreign-app-script-injection.md.
+    if (!['http:', 'https:', 'file:'].includes(parsed.protocol)) {
       return { ok: false, error: 'Unsupported scheme.' };
     }
 

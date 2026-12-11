@@ -4,7 +4,26 @@
 sets an `electronFuses` key:
 
 ```json title="package.json"
---8<-- "package.json:21:40"
+  "build": {
+    "appId": "com.thesis.condominium-app",
+    "productName": "CondoApp",
+    "protocols": {
+      "name": "condo-protocol",
+      "schemes": [
+        "condo"
+      ]
+    },
+    "asar": true,
+    "linux": {
+      "target": "AppImage"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dir"
+    }
+  }
 ```
 
 With no fuses set, Electron ships its defaults in the packaged build:

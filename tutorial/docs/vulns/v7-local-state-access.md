@@ -8,13 +8,36 @@ other process or account able to read the current user's files) just reads
 the files.
 
 ```js title="src/main/auth.js (file paths + intent)"
---8<-- "src/main/auth.js:7:17"
+const { AUTH_LOG_FILE, SESSION_FILE } = require('./paths');
+// VULN (V7): diagnostic log kept for "support purposes", written in plain
+// text with the platform's default file permissions (no fs.chmodSync, unlike
+// SESSION_FILE below). Any local process/user able to read userData can
+// recover every username and password typed into the login form, including
+// failed attempts. This is the exact mismatch the thesis flags: the
+// developer hardened the remembered session (safeStorage + chmod 0600) but
+// left this companion log unprotected.
+const scrypt = promisify(crypto.scrypt);
+const REMEMBERED_SESSION_TTL = 30 * 24 * 60 * 60 * 1000;
 ```
 
 ## V7-A — plaintext credential log
 
 ```js title="src/main/auth.js (logAuthAttempt)"
---8<-- "src/main/auth.js:114:128"
+    if (decrypted.shouldReEncrypt) {
+      writeEncryptedSession(await safeStorage.encryptStringAsync(decrypted.result));
+    }
+    return user;
+  } catch (error) {
+    console.error('Could not restore remembered session:', error.message);
+    clearPersistedSession();
+    return null;
+  }
+}
+
+function logAuthAttempt(username, password, success) {
+  try {
+    fs.mkdirSync(path.dirname(AUTH_LOG_FILE), { recursive: true });
+    const line = `${new Date().toISOString()} user=${JSON.stringify(username)} ` +
 ```
 
 `fs.appendFileSync()` uses the OS default file mode, so the log — which
@@ -24,7 +47,15 @@ or not — is world-readable on most default single-user setups.
 ## V7-B — vote-anonymity break via plaintext poll persistence
 
 ```js title="src/main/polls.js (persistPolls)"
---8<-- "src/main/polls.js:10:19"
+  try {
+    fs.mkdirSync(path.dirname(POLLS_FILE), { recursive: true });
+    // VULN (V7-B): plain JSON, no encryption, default file mode — contrast
+    // with the remembered session which uses safeStorage + chmod 0600.
+    fs.writeFileSync(POLLS_FILE, JSON.stringify(polls, null, 2), 'utf-8');
+  } catch (error) {
+    console.error('Could not persist polls:', error.message);
+  }
+}
 ```
 
 Votes are persisted mapped to the voter's real name, in plain JSON, with no

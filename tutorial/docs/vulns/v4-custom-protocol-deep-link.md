@@ -4,7 +4,53 @@
 chat, no IPC sender check, since there is no IPC call involved at all.
 
 ```js title="src/main/protocol.js (handleDeepLink)"
---8<-- "src/main/protocol.js:10:56"
+function handleDeepLink(rawUrl, getMainWindow) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return;
+  }
+
+  if (parsed.protocol !== `${PROTOCOL}:`) return;
+
+  if (parsed.hostname === 'open-doc') {
+    const filename = decodeURIComponent(
+      parsed.pathname.replace(/^\/+/, '')
+    );
+
+    const destination = path.join(DOCUMENTS_DIR, filename);
+
+    try {
+      const error = shell.openPath(destination);
+
+      const mainWindow = getMainWindow();
+
+      if (mainWindow) {
+        mainWindow.webContents.send('deeplink:result', {
+          ok: !error,
+          output: error || 'File opened successfully.'
+        });
+      }
+    } catch (error) {
+      const mainWindow = getMainWindow();
+
+      if (mainWindow) {
+        mainWindow.webContents.send('deeplink:result', {
+          ok: false,
+          output: String(error.message || error)
+        });
+      }
+    }
+
+    return;
+  }
+
+  if (parsed.hostname === 'search') {
+    const term = parsed.searchParams.get('q') || '';
+    // VULN (V4): untrusted query data is interpolated into a shell command.
+    const cmd = `grep -ril "${term}" "${DOCUMENTS_DIR}"`;
+    exec(cmd, { timeout: 5000 }, (error, stdout) => {
 ```
 
 ## V4-A — path confinement

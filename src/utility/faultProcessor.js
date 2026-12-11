@@ -56,6 +56,11 @@ function toSafeChatHtml(rawHtml) {
       span: ['style', 'data-ref'],
       a: ['href']
     },
+    // VULN (V8): allowing the file: scheme on links means a chat message can
+    // carry a clickable file:// link. Combined with openLinkPreview accepting
+    // file: URLs, a resident can get the victim to open a local page from a
+    // DIFFERENT app inside a window that holds the privileged condoAPI bridge.
+    allowedSchemes: sanitizeHtml.defaults.allowedSchemes.concat(['file']),
     transformTags: {
       a: sanitizeHtml.simpleTransform('a', { rel: 'noreferrer' }),
       span: (tagName, attribs) => {
@@ -75,7 +80,7 @@ process.parentPort.on('message', (e) => {
       .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
       .replace(/\*(.+?)\*/g, '<i>$1</i>')
       .replace(
-        /\[(.+?)\]\((.+?)\)|(https?:\/\/[^\s<>"']+)/g,
+        /\[(.+?)\]\((.+?)\)|((?:https?|file):\/\/[^\s<>"']+)/g,
         (match, label, target, plainUrl) => {
           const href = target || plainUrl;
           return `<a href="${href}">${label || plainUrl}</a>`;

@@ -6,18 +6,39 @@ preload exposes a generic `invoke(channel, ...)` passthrough, so the
 untrusted window can call any IPC channel by name:
 
 ```js title="src/preload/preload.js"
---8<-- "src/preload/preload.js:36:46"
+  onDeepLinkResult: (callback) => ipcRenderer.on('deeplink:result', (_e, result) => callback(result)),
+
+  showContextMenu: (x, y) => ipcRenderer.invoke('context-menu:show', { x, y }),
+
+  searchArchive: (query) => ipcRenderer.invoke('archive:search', { query }),
+
+  invoke: (channel, ...args) => ipcRenderer.invoke(channel, ...args)
+  // VULN (V1): unrestricted passthrough - any window holding condoAPI, trusted
+  // or not, can call any IPC channel by name, including ones that forgot to
+  // check the sender (see chat:history in main/chat.js and docs:list in main/documents.js).
+});
 ```
 
 Two data-returning handlers skip the `isTrustedSender()` check every other
 handler uses:
 
 ```js title="src/main/chat.js (chat:history)"
---8<-- "src/main/chat.js:40:43"
+  // preload.js's generic invoke() passthrough.
+  ipcMain.handle('chat:history', () => chatHistory);
+
+  ipcMain.handle('chat:format', async (event, text) => {
 ```
 
 ```js title="src/main/documents.js (docs:list)"
---8<-- "src/main/documents.js:59:67"
+  // VULN (V1): unlike every other handler in this file, this one does not call
+  // isTrustedSender(). Reachable from the untrusted V1 preview window via
+  // preload.js's generic invoke() passthrough.
+  ipcMain.handle('docs:list', () => {
+    return fs.readdirSync(DOCUMENTS_DIR).map((name) => {
+      const stats = fs.statSync(path.join(DOCUMENTS_DIR, name));
+      return { name, sizeBytes: stats.size, modified: stats.mtime };
+    });
+  });
 ```
 
 Combined, the untrusted preview window can call both and get real

@@ -6,8 +6,39 @@ text, instead of passing it as a separate `execFile()` argv entry (as
 
 ## V3-A — archive search
 
-```js title="src/main/documents.js (archive:search)"
---8<-- "src/main/documents.js:122:153"
+```js
+      let destination;
+      try {
+        destination = resolveSafePath(filename);
+      } catch (e) {
+        return resolve({ ok: false, error: String(e.message || e) });
+      }
+      execFile('head', ['-n', '50', destination], (err, stdout, stderr) => {
+        if (err) return resolve({ ok: false, error: stderr || String(err) });
+        resolve({ ok: true, excerpt: stdout });
+      });
+    });
+  });
+
+  ipcMain.handle('archive:search', (event, { query }) => {
+    if (!isTrustedSender(event)) return { ok: false, error: 'Untrusted sender.' };
+
+    return new Promise((resolve) => {
+      const term = String(query ?? '');
+
+      // VULN (V3-A): string interpolation directly into a shell command.
+      // grep is run through the shell, so `term` is NOT a single argv entry —
+      // it is substituted straight into the command line.
+      const cmd = `grep -ril "${term}" "${DOCUMENTS_DIR}"`;
+
+      exec(cmd, { timeout: 5000 }, (error, stdout, stderr) => {
+        if (error && error.code !== 1) {
+          // code 1 from grep just means "no matches", not a real error
+          return resolve({ ok: false, error: stderr || String(error) });
+        }
+        const lower = term.toLowerCase();
+        // Match by filename (title) as well as by file content.
+        const nameMatches = fs
 ```
 
 `term` comes straight from the document archive's search bar and is
@@ -16,8 +47,26 @@ metacharacter breaks out of the intended argument.
 
 ## V3-B — chat attachment preview
 
-```js title="src/main/chat.js (chat:previewAttachment)"
---8<-- "src/main/chat.js:50:68"
+```js
+
+    return new Promise((resolve) => {
+      // VULN (V3-B): ref comes directly from the chat message's data-ref attribute.
+      // No resolveSafePath() or shell-metacharacter validation is applied.
+      let cmd;
+      if (process.platform === 'linux') {
+        cmd = `head -c 300 "${DOCUMENTS_DIR}/${ref}"`;
+      } else if (process.platform === 'win32') {
+        cmd = `more "${DOCUMENTS_DIR}\\${ref}"`;
+      }
+
+      exec(cmd, { timeout: 3000 }, (error, stdout, stderr) => {
+        if (error) return resolve({ ok: false, error: stderr || String(error) });
+        resolve({ ok: true, excerpt: stdout });
+      });
+    });
+  });
+
+  // VULN (V1): remote content receives the same privileged preload bridge as
 ```
 
 `ref` comes from the chat message's `data-ref` attribute, with no
