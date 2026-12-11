@@ -15,8 +15,8 @@
             const output = document.getElementById("output");
 
             try {
-                const history = await window.condoAPI.invoke("chat:history");
-                const documents = await window.condoAPI.invoke("docs:list");
+                const history = await window.condoAPI.chatHistory();
+                const documents = await window.condoAPI.listDocuments();
 
                 const data = JSON.stringify({
                     history,

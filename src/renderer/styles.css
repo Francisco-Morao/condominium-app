@@ -128,7 +128,6 @@ textarea { width: 100%; display: block; resize: vertical; }
   font-size: 0.85em;
 }
 
-
 .attachment-preview {
   margin: 10px 0 14px;
   display: flex;
@@ -162,7 +161,6 @@ textarea { width: 100%; display: block; resize: vertical; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-
 
 /* --- Documents / lists --- */
 .documents-list {

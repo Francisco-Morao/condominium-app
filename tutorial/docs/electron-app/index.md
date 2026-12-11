@@ -36,7 +36,7 @@ Electron IPC, and the main process decides what to do.
 User
   |
   v
-Renderer: index.html + styles.css + renderer.js
+Renderer: index.html + styles.css + ui.js
   |
   | window.condoAPI.someTask(...)
   v
@@ -87,7 +87,7 @@ src/
     preload.js               contextBridge and renderer-facing API
   renderer/
     index.html               page structure and Content Security Policy
-    renderer.js              UI behavior; calls window.condoAPI
+    ui.js                    UI behavior; calls window.condoAPI
     styles.css               presentation
   utility/
     faultProcessor.js        text formatting in an Electron utility process

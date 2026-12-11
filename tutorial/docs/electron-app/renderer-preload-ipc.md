@@ -15,7 +15,7 @@ The UI is ordinary HTML, CSS, and JavaScript:
 |---|---|
 | `src/renderer/index.html` | Login form, navigation, chat, documents, and polls markup. |
 | `src/renderer/styles.css` | Layout, colors, buttons, and visibility classes. |
-| `src/renderer/renderer.js` | Login flow, UI state, event listeners, and calls to `window.condoAPI`. |
+| `src/renderer/ui.js` | Login flow, UI state, event listeners, and calls to `window.condoAPI`. |
 
 The HTML includes a Content Security Policy, local CSS, and the renderer
 script. The renderer does not use `require()` to access Node.js. Instead, it
@@ -72,7 +72,7 @@ functions and validate their arguments in the main process.
 The document list is a representative request:
 
 ```text
-renderer.js                    preload.js                       main.js
+ui.js                          preload.js                       main.js
     |                              |                               |
     | listDocuments()              |                               |
     |----------------------------->|                               |

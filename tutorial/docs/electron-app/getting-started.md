@@ -110,7 +110,7 @@ At startup, `src/main/main.js`:
 7. Handles app activation and shutdown according to the operating system.
 
 The window loads local files; it is not a web server. The renderer is made up
-of `index.html`, `styles.css`, and `renderer.js`.
+of `index.html`, `styles.css`, and `ui.js`.
 
 ## 4. Add features through IPC
 

@@ -46,14 +46,15 @@ if (!gotSingleInstanceLock) {
   });
 
   app.whenReady().then(() => {
-    registerProtocolHandler();
+    registerProtocolHandler(); // Register in the OS the custom protocol handler (condo://) for deep links.
     prepareData();
-    startFaultProcess();
+    startFaultProcess(); // Start the utility process that formats chat messages and previews attachments.
     mainWindow = createMainWindow();
 
     const coldStartLink = process.argv.find((arg) => arg.startsWith(`${PROTOCOL}://`));
     if (coldStartLink) handleIncomingDeepLink(coldStartLink);
 
+    // On macOS, re-create a window in the app when the dock icon is clicked and there are no other windows open.
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
         mainWindow = createMainWindow();

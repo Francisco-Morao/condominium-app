@@ -37,10 +37,5 @@ contextBridge.exposeInMainWorld('condoAPI', {
 
   showContextMenu: (x, y) => ipcRenderer.invoke('context-menu:show', { x, y }),
 
-  searchArchive: (query) => ipcRenderer.invoke('archive:search', { query }),
-
-  invoke: (channel, ...args) => ipcRenderer.invoke(channel, ...args)
-  // VULN (V1): unrestricted passthrough - any window holding condoAPI, trusted
-  // or not, can call any IPC channel by name, including ones that forgot to
-  // check the sender (see chat:history in main/chat.js and docs:list in main/documents.js).
+  searchArchive: (query) => ipcRenderer.invoke('archive:search', { query })
 });

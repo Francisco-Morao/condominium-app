@@ -32,7 +32,7 @@ condominium-app/
 │   └── renderer/              # plain HTML/CSS/JS UI
 │       ├── index.html
 │       ├── styles.css
-│       └── renderer.js
+│       └── ui.js
 ├── data/documents/            # seeded demo documents
 ├── toUpload/                  # test fixtures for vulnerability research
 ├── tutorial/                  # the MkDocs Material vulnerability walkthrough site
@@ -49,7 +49,7 @@ condominium-app/
   fixed-channel wrappers and an intentionally broad `invoke()` passthrough.
 - `faultProcessor.js`: utility process that converts basic Markdown-like
   input into HTML and applies the prototype's HTML/CSS filtering.
-- `renderer.js`: user interface logic; it accesses application functionality
+- `ui.js`: user interface logic; it accesses application functionality
   through `window.condoAPI`.
 
 The main window uses `contextIsolation: true`, `nodeIntegration: false`, and
