@@ -37,6 +37,52 @@ function resolveSafePath(filename) {
   return destination;
 }
 
+// Shared by docs:open (IPC, validated path via resolveSafePath) and the
+// condo://open-doc deep link (OS-level entry, path built without
+// resolveSafePath — see protocol.js). Only the "open this path" step is
+// common; each caller is responsible for how it built `destination`.
+async function openAtPath(destination) {
+  try {
+    const error = await shell.openPath(destination);
+    if (error) return { ok: false, error };
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: String(error.message || error) };
+  }
+}
+
+// Shared by archive:search (IPC, requires isTrustedSender) and the
+// condo://search deep link (OS-level entry, no sender check at all — see
+// protocol.js). The vulnerable sink itself only needs to exist once.
+function searchDocuments(query) {
+  return new Promise((resolve) => {
+    const term = String(query ?? '');
+
+    // VULN (V3-A): string interpolation directly into a shell command.
+    // grep is run through the shell, so `term` is NOT a single argv entry —
+    // it is substituted straight into the command line.
+    const cmd = `grep -ril "${term}" "${DOCUMENTS_DIR}"`;
+
+    exec(cmd, { timeout: 5000 }, (error, stdout, stderr) => {
+      if (error && error.code !== 1) {
+        // code 1 from grep just means "no matches", not a real error
+        return resolve({ ok: false, error: stderr || String(error) });
+      }
+      const lower = term.toLowerCase();
+      // Match by filename (title) as well as by file content.
+      const nameMatches = fs
+        .readdirSync(DOCUMENTS_DIR)
+        .filter((name) => name.toLowerCase().includes(lower));
+      const contentMatches = stdout
+        .split('\n')
+        .filter(Boolean)
+        .map((p) => path.basename(p));
+      const matches = Array.from(new Set([...nameMatches, ...contentMatches]));
+      resolve({ ok: true, matches, query: term });
+    });
+  });
+}
+
 function registerDocumentHandlers() {
   ipcMain.handle('docs:upload', (event, { filename, contentBase64, category }) => {
     if (!isTrustedSender(event)) return { ok: false, error: 'Untrusted sender.' };
@@ -97,15 +143,7 @@ function registerDocumentHandlers() {
 
     try {
       const destination = resolveSafePath(filename);
-
-      const error = await shell.openPath(destination);
-
-      if (error) {
-        return { ok: false, error };
-      }
-
-      return { ok: true };
-
+      return await openAtPath(destination);
     } catch (error) {
       return {
         ok: false,
@@ -134,37 +172,13 @@ function registerDocumentHandlers() {
 
   ipcMain.handle('archive:search', (event, { query }) => {
     if (!isTrustedSender(event)) return { ok: false, error: 'Untrusted sender.' };
-
-    return new Promise((resolve) => {
-      const term = String(query ?? '');
-
-      // VULN (V3-A): string interpolation directly into a shell command.
-      // grep is run through the shell, so `term` is NOT a single argv entry —
-      // it is substituted straight into the command line.
-      const cmd = `grep -ril "${term}" "${DOCUMENTS_DIR}"`;
-
-      exec(cmd, { timeout: 5000 }, (error, stdout, stderr) => {
-        if (error && error.code !== 1) {
-          // code 1 from grep just means "no matches", not a real error
-          return resolve({ ok: false, error: stderr || String(error) });
-        }
-        const lower = term.toLowerCase();
-        // Match by filename (title) as well as by file content.
-        const nameMatches = fs
-          .readdirSync(DOCUMENTS_DIR)
-          .filter((name) => name.toLowerCase().includes(lower));
-        const contentMatches = stdout
-          .split('\n')
-          .filter(Boolean)
-          .map((p) => path.basename(p));
-        const matches = Array.from(new Set([...nameMatches, ...contentMatches]));
-        resolve({ ok: true, matches, query: term });
-      });
-    });
+    return searchDocuments(query);
   });
 }
 
 module.exports = {
   prepareData,
-  registerDocumentHandlers
+  registerDocumentHandlers,
+  openAtPath,
+  searchDocuments
 };
