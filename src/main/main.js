@@ -31,6 +31,7 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
+  // for windows/linux
   app.on('second-instance', (_event, argv) => {
     const link = argv.find((arg) => arg.startsWith(`${PROTOCOL}://`));
     if (link) handleIncomingDeepLink(link);
@@ -40,6 +41,7 @@ if (!gotSingleInstanceLock) {
     }
   });
 
+  // for macOS
   app.on('open-url', (event, url) => {
     event.preventDefault();
     handleIncomingDeepLink(url);

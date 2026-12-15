@@ -41,10 +41,6 @@ const DEMO_USERS = new Map([
 //     that tells our page apart from any other local page.
 //   - So a foreign local page opened in a window that has our preload (the chat
 //     link preview) gets window.condoAPI AND passes the check (see V8).
-// condoapp://app is served only by our own protocol handler, so an exact origin
-// match means "a page we serve", not "any local file".
-// Limit: this proves which page sent the message, not which script. Injected
-// script inside our own page still passes, so handlers must validate arguments.
 function isTrustedSender(event) {
   const url = event.senderFrame?.url || '';
   return url.startsWith('file://');

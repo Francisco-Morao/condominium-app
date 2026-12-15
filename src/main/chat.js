@@ -6,7 +6,7 @@ const { isTrustedSender } = require('./auth');
 const { DOCUMENTS_DIR } = require('./paths');
 const chatHistory = [];
 
-function formatViaUtilityProcess(getFaultProcess, text, kind) {
+function formatViaUtilityProcess(getFaultProcess, text) {
   const faultProc = getFaultProcess();
   return new Promise((resolve) => {
     const onMessage = (msg) => {
@@ -14,7 +14,7 @@ function formatViaUtilityProcess(getFaultProcess, text, kind) {
       resolve(msg);
     };
     faultProc.on('message', onMessage);
-    faultProc.postMessage({ text, kind });
+    faultProc.postMessage({ text });
   });
 }
 
@@ -42,7 +42,7 @@ function registerChatHandlers({ getFaultProcess }) {
 
   ipcMain.handle('chat:format', async (event, text) => {
     if (!isTrustedSender(event)) return { html: '' };
-    return formatViaUtilityProcess(getFaultProcess, String(text ?? ''), 'chat');
+    return formatViaUtilityProcess(getFaultProcess, String(text ?? ''));
   });
 
   ipcMain.handle('chat:previewAttachment', (event, { ref }) => {
@@ -79,8 +79,7 @@ function registerChatHandlers({ getFaultProcess }) {
     // VULN (V8): accepting the file: scheme here lets this privileged preview
     // window load ANY local page, including benign pages that belong to OTHER
     // applications installed on the machine. That foreign page runs in a window
-    // that shares preload.js, so it receives window.condoAPI. See the XGuard
-    // paper (CCS 2022) Sec. 2.3 and exploits/v8-foreign-app-script-injection.md.
+    // that shares preload.js, so it receives window.condoAPI.
     if (!['http:', 'https:', 'file:'].includes(parsed.protocol)) {
       return { ok: false, error: 'Unsupported scheme.' };
     }
